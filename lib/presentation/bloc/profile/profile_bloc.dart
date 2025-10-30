@@ -37,35 +37,29 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
   }
 
   Future<void> _onUpdateProfile(
-    UpdateProfileEvent event,
-    Emitter<ProfileState> emit,
-  ) async {
-    emit(ProfileLoading());
-    try {
-      String? newAvatarUrl = event.user.avatarUrl; // Keep old one by default
+  UpdateProfileEvent event,
+  Emitter<ProfileState> emit,
+) async {
+  emit(ProfileLoading());
+  try {
+    String? newAvatarUrl = event.user.avatarUrl;
 
-      // 1. If a new image was provided, "upload" it
-      if (event.imageFile != null) {
-        // In a real app:
-        // newAvatarUrl = await _myApi.uploadImage(event.imageFile!);
-
-        // For simulation, we'll just delay and return a fake URL
-        await Future.delayed(const Duration(seconds: 1));
-        newAvatarUrl = 'https://picsum.photos/200/300'; // Fake new URL
-      }
-
-      // 2. Create the final user model with the new URL
-      final updatedUser = event.user.copyWith(
-        avatarUrl: newAvatarUrl.toString(),
-      );
-
-      // 3. Emit the states
-      emit(ProfileUpdated()); // Signal for the snackbar
-      emit(ProfileLoaded(updatedUser)); // Emit the user with the new URL
-    } catch (e) {
-      emit(ProfileError(e.toString()));
+    if (event.imageFile != null) {
+      await Future.delayed(const Duration(seconds: 1));
+      newAvatarUrl = 'https://picsum.photos/200/300';
     }
+
+    // ✅ FIXED: Only update avatarUrl, keep other fields unchanged
+    final updatedUser = event.user.copyWith(
+      avatarUrl: newAvatarUrl,
+    );
+
+    emit(ProfileUpdated());
+    emit(ProfileLoaded(updatedUser));
+  } catch (e) {
+    emit(ProfileError(e.toString()));
   }
+}
 
   Future<void> _onFollowUser(
     FollowUserEvent event,
@@ -74,11 +68,14 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     try {
       // This should also be optimistic
       await Future.delayed(const Duration(milliseconds: 500));
-      // Handle follow/unfollow logic
+      // Handle follow/unfollow logic (Placeholder)
       // 1. Get current ProfileLoaded state
       // 2. Map user model, update followersCount
       // 3. Emit new ProfileLoaded state immediately
       // 4. Call API in background
+      print('Simulating follow/unfollow for user ${event.userId}');
+      // In a real app you would check the current state and update counts
+      // For now, we don't change the state here.
     } catch (e) {
       emit(ProfileError(e.toString()));
     }

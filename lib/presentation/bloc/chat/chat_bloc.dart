@@ -1,7 +1,14 @@
 import 'package:flutter_application_1/data/models/chat_model.dart';
 import 'package:flutter_application_1/data/models/message_model.dart';
 import 'package:flutter_application_1/presentation/bloc/chat/chat_event.dart';
-import 'package:flutter_application_1/presentation/bloc/chat/chat_state.dart' show ChatState, ChatInitial, ChatLoading, ChatsLoaded, ChatError, MessagesLoaded;
+import 'package:flutter_application_1/presentation/bloc/chat/chat_state.dart'
+    show
+        ChatState,
+        ChatInitial,
+        ChatLoading,
+        ChatsLoaded,
+        ChatError,
+        MessagesLoaded;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class ChatBloc extends Bloc<ChatEvent, ChatState> {
@@ -11,7 +18,10 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     on<SendMessageEvent>(_onSendMessage);
   }
 
-  Future<void> _onLoadChats(LoadChatsEvent event, Emitter<ChatState> emit) async {
+  Future<void> _onLoadChats(
+    LoadChatsEvent event,
+    Emitter<ChatState> emit,
+  ) async {
     emit(ChatLoading());
     try {
       // Simulate API call
@@ -24,6 +34,8 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
           timestamp: DateTime.now().subtract(const Duration(hours: 1)),
           isOnline: true,
           unreadCount: 2,
+          // ** FIX: Add the required parameter **
+          avatarUrl: 'https://picsum.photos/seed/alex/200/200',
         ),
         ChatModel(
           id: '2',
@@ -32,6 +44,8 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
           timestamp: DateTime.now().subtract(const Duration(days: 1)),
           isOnline: false,
           isMuted: true,
+          // ** FIX: Add the required parameter **
+          avatarUrl: 'https://picsum.photos/seed/sarah/200/200',
         ),
       ];
       emit(ChatsLoaded(chats));
@@ -40,7 +54,10 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     }
   }
 
-  Future<void> _onLoadMessages(LoadMessagesEvent event, Emitter<ChatState> emit) async {
+  Future<void> _onLoadMessages(
+    LoadMessagesEvent event,
+    Emitter<ChatState> emit,
+  ) async {
     emit(ChatLoading());
     try {
       await Future.delayed(const Duration(milliseconds: 500));
@@ -64,7 +81,10 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     }
   }
 
-  Future<void> _onSendMessage(SendMessageEvent event, Emitter<ChatState> emit) async {
+  Future<void> _onSendMessage(
+    SendMessageEvent event,
+    Emitter<ChatState> emit,
+  ) async {
     // Handle sending message
   }
 }

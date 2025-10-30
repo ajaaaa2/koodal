@@ -1,26 +1,20 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  // --- VALORANT Inspired Palette ---
-  static const Color primaryColor = Color(0xFFFF4655); // Valorant Red
-  static const Color backgroundColor = Color(
-    0xFF0F1923,
-  ); // Valorant Dark Blue/Black
-  static const Color surfaceColor = Color(0xFF1B2733); // Valorant Grey
-  static const Color cardColor = Color(
-    0xFF1B2733,
-  ); // Using surface color for cards
-  static const Color textPrimary = Color(
-    0xFFECE8E1,
-  ); // Valorant Beige/Off-white
-  static const Color textSecondary = Color(0xFF768079); // Muted Grey
-  // ---
+  // --- Modern Neutral Palette ---
+  static const Color primaryColor = Color(0xFF8E7CFF); // soft violet accent
+  static const Color backgroundColor = Color(0xFF121212); // dark charcoal
+  static const Color surfaceColor = Color(0xFF1E1E1E); // elevated surface
+  static const Color cardColor = Color(0xFF1F1F1F); // subtle contrast
+  static const Color textPrimary = Colors.white;
+  static const Color textSecondary = Color(0xFF9E9E9E); // muted gray
+  static const Color accentGradientStart = Color(0xFF8E7CFF);
+  static const Color accentGradientEnd = Color(0xFFB388FF);
 
   static ThemeData get darkTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      primaryColor: primaryColor,
       scaffoldBackgroundColor: backgroundColor,
       colorScheme: const ColorScheme.dark(
         primary: primaryColor,
@@ -31,57 +25,60 @@ class AppTheme {
         onSurface: textPrimary,
         onBackground: textPrimary,
       ),
+
+      // --- APP BAR ---
       appBarTheme: const AppBarTheme(
-        backgroundColor: backgroundColor,
+        backgroundColor: Colors.transparent,
         elevation: 0,
-        centerTitle: false, // Valorant UI is often left-aligned
+        centerTitle: true,
         titleTextStyle: TextStyle(
           color: textPrimary,
-          fontSize: 20, // Slightly larger
-          fontWeight: FontWeight.bold, // Bolder
+          fontSize: 22,
+          fontWeight: FontWeight.bold,
+          letterSpacing: 0.5,
         ),
       ),
+
+      // --- CARDS ---
       cardTheme: CardThemeData(
-        color: cardColor,
-        elevation: 0,
-        // Sharper edges
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+        color: cardColor.withOpacity(0.8),
+        elevation: 4,
+        shadowColor: Colors.black.withOpacity(0.3),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24), // smooth modern edges
+        ),
+        margin: const EdgeInsets.all(12),
       ),
+
+      // --- BUTTONS ---
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: primaryColor,
           foregroundColor: textPrimary,
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-          // Sharper edges for buttons
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          elevation: 4,
+          shadowColor: primaryColor.withOpacity(0.4),
         ),
       ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: surfaceColor,
-        border: OutlineInputBorder(
-          // Sharper edges for inputs
-          borderRadius: BorderRadius.circular(4),
-          borderSide: BorderSide.none,
-        ),
-        hintStyle: const TextStyle(color: textSecondary),
-        prefixIconColor: textSecondary,
-      ),
+
+      // --- TEXT ---
       textTheme: const TextTheme(
         displayLarge: TextStyle(
           color: textPrimary,
-          fontSize: 32,
-          fontWeight: FontWeight.bold,
+          fontSize: 34,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -1,
         ),
         titleLarge: TextStyle(
           color: textPrimary,
-          fontSize: 20,
-          fontWeight: FontWeight.bold, // Bolder
+          fontSize: 22,
+          fontWeight: FontWeight.bold,
         ),
-        bodyLarge: TextStyle(color: textPrimary, fontSize: 16),
-        bodyMedium: TextStyle(color: textSecondary, fontSize: 14),
-        // Good for small UI elements, like "1h ago"
+        bodyLarge: TextStyle(color: textPrimary, fontSize: 16, height: 1.6),
+        bodyMedium: TextStyle(color: textSecondary, fontSize: 14, height: 1.5),
         labelSmall: TextStyle(
           color: textSecondary,
           fontSize: 12,
@@ -89,15 +86,32 @@ class AppTheme {
           letterSpacing: 0.5,
         ),
       ),
-      // Fix for other UI elements
-      iconTheme: const IconThemeData(color: textSecondary),
-      dividerColor: surfaceColor,
+
+      // --- INPUTS ---
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: surfaceColor.withOpacity(0.7),
+        hintStyle: const TextStyle(color: textSecondary),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+      ),
+
+      // --- ICONS & DIVIDERS ---
+      iconTheme: const IconThemeData(color: textSecondary, size: 22),
+      dividerColor: Colors.white12,
+
+      // --- CHIPS / TAGS ---
       chipTheme: ChipThemeData(
         backgroundColor: surfaceColor,
-        selectedColor: primaryColor,
+        selectedColor: primaryColor.withOpacity(0.8),
         labelStyle: const TextStyle(color: textPrimary),
-        secondaryLabelStyle: const TextStyle(color: textPrimary),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
     );
   }

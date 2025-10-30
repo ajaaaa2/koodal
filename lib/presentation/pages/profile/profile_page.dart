@@ -1,174 +1,428 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_application_1/presentation/bloc/profile/profile_event.dart';
-import 'package:flutter_application_1/presentation/bloc/profile/profile_state.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../bloc/profile/profile_bloc.dart';
-import 'edit_profile_page.dart';
-import 'settings_page.dart';
+// presentation/pages/profile/profile_page.dart
 
-class ProfilePage extends StatefulWidget {
-  const ProfilePage({Key? key}) : super(key: key);
+import 'package:flutter/material.dart';
+import 'package:flutter_application_1/presentation/pages/profile/edit_profile_page.dart'; // ** 1. ADD EDIT_PROFILE_PAGE IMPORT **
+import 'package:flutter_application_1/presentation/pages/profile/settings_page.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+// ** 2. ADD ALL NECESSARY BLOC IMPORTS **
+import '../../bloc/auth/auth_bloc.dart';
+import '../../bloc/auth/auth_state.dart';
+import '../../bloc/profile/profile_bloc.dart';
+import '../../bloc/profile/profile_event.dart';
+import '../../bloc/profile/profile_state.dart';
+
+class ModernProfilePage extends StatefulWidget {
+  const ModernProfilePage({Key? key}) : super(key: key);
 
   @override
-  State<ProfilePage> createState() => _ProfilePageState();
+  State<ModernProfilePage> createState() => _ModernProfilePageState();
 }
 
-class _ProfilePageState extends State<ProfilePage>
+class _ModernProfilePageState extends State<ModernProfilePage>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  bool isFollowing = false;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
-    // You should get the user's actual ID, e.g., from AuthBloc
-    context.read<ProfileBloc>().add(LoadProfileEvent('user_123'));
+    _tabController = TabController(length: 4, vsync: this);
+
+    // ** 3. ADD SMARTER PROFILE LOADING **
+    _loadProfileIfNeeded();
+  }
+
+  void _loadProfileIfNeeded() {
+    // Get the current states
+    final authState = context.read<AuthBloc>().state;
+    final profileState = context.read<ProfileBloc>().state;
+
+    // Only proceed if we are authenticated
+    if (authState is AuthAuthenticated) {
+      final userId = authState.userId;
+
+      // Check if profile is already loaded for this user OR is loading
+      if (profileState is ProfileLoaded && profileState.user.id == userId) {
+        // Data is already correct, do nothing
+        return;
+      }
+      if (profileState is ProfileLoading) {
+        // Already loading, do nothing
+        return;
+      }
+
+      // Otherwise, dispatch the event
+      context.read<ProfileBloc>().add(LoadProfileEvent(userId));
+    } else {
+      // This case shouldn't happen if user is on this page,
+      // but it's good practice.
+      print("Cannot load profile, user is not authenticated.");
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    // Get theme data
-    final theme = Theme.of(context);
-    final textTheme = theme.textTheme;
-
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Profile', style: textTheme.titleLarge),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_outlined),
-            onPressed: () {},
-          ),
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const SettingsPage()),
-              );
-            },
-          ),
-        ],
-      ),
       body: BlocBuilder<ProfileBloc, ProfileState>(
         builder: (context, state) {
-          if (state is ProfileLoading) {
+          // ** 4. UPDATE LOADING AND ERROR STATES **
+          if (state is ProfileLoading || state is ProfileInitial) {
             return const Center(child: CircularProgressIndicator());
-          } else if (state is ProfileLoaded) {
+          }
+
+          if (state is ProfileLoaded) {
             final user = state.user;
-            return Column(
-              children: [
-                // Profile header
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  // Using surface color, gradients can be distracting
-                  color: theme.colorScheme.surface,
-                  child: Column(
-                    children: [
-                      // Profile picture
-                      Stack(
-                        children: [
-                          CircleAvatar(
-                            radius: 60,
-                            backgroundColor: theme.colorScheme.primary,
-                            child: Text(
-                              user.name.isEmpty
-                                  ? '?'
-                                  : user.name[0].toUpperCase(),
-                              style: textTheme.displayLarge,
+            return CustomScrollView(
+              slivers: [
+                // Cover Photo with Avatar
+                SliverAppBar(
+                  expandedHeight: 280,
+                  pinned: true,
+                  backgroundColor: Colors.transparent, // Fix for solid color
+                  elevation: 0, // Remove shadow
+                  actions: [
+                    IconButton(
+                      icon: const Icon(Icons.settings_outlined),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => ModernSettingsPage(),
+                          ),
+                        );
+                      },
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.more_vert),
+                      onPressed: () {},
+                    ),
+                  ],
+                  flexibleSpace: FlexibleSpaceBar(
+                    background: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        // Cover Photo
+                        Container(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Color(0xFF667eea),
+                                Color(0xFF764ba2),
+                                Color(0xFFf093fb),
+                              ],
                             ),
                           ),
-                          Positioned(
-                            bottom: 0,
-                            right: 0,
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
+                          child: Image.network(
+                            'https://picsum.photos/seed/cover/800/400',
+                            fit: BoxFit.cover,
+                            color: Colors.black.withOpacity(0.3),
+                            colorBlendMode: BlendMode.darken,
+                          ),
+                        ),
+                        // Gradient Overlay
+                        Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              stops: const [0.5, 0.9, 1.0], // Adjust stops
+                              colors: [
+                                Colors.transparent,
+                                Theme.of(
+                                  context,
+                                ).scaffoldBackgroundColor.withOpacity(0.8),
+                                Theme.of(context).scaffoldBackgroundColor,
+                              ],
+                            ),
+                          ),
+                        ),
+                        // Profile Picture
+                        Positioned(
+                          bottom: 20,
+                          left: 20,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Theme.of(
+                                  context,
+                                ).scaffoldBackgroundColor,
+                                width: 4,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.3),
+                                  blurRadius: 20,
+                                  spreadRadius: 5,
+                                ),
+                              ],
+                            ),
+                            child: CircleAvatar(
+                              radius: 60,
+                              backgroundColor: const Color(0xFF6C5CE7),
+                              backgroundImage: user.avatarUrl != null
+                                  ? NetworkImage(user.avatarUrl!)
+                                  : null,
+                              child: user.avatarUrl == null
+                                  ? Text(
+                                      user.name[0].toUpperCase(),
+                                      style: const TextStyle(
+                                        fontSize: 40,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Profile Info
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // ... (Name, username, bio, interests, stats are all fine)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Text(
+                                        user.name,
+                                        style: const TextStyle(
+                                          fontSize: 26,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: -0.5,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.all(4),
+                                        decoration: const BoxDecoration(
+                                          gradient: LinearGradient(
+                                            colors: [
+                                              Color(0xFF667eea),
+                                              Color(0xFF764ba2),
+                                            ],
+                                          ),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.verified,
+                                          size: 16,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    user.username,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      color: Colors.grey.shade600,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Bio
+                        Text(
+                          user.bio ?? 'No bio yet',
+                          style: const TextStyle(fontSize: 14, height: 1.4),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Interests Tags
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: user.interests.map((interest) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
                               decoration: BoxDecoration(
-                                color: theme.colorScheme.primary,
-                                shape: BoxShape.circle,
+                                gradient: const LinearGradient(
+                                  colors: [
+                                    Color(0xFF667eea),
+                                    Color(0xFF764ba2),
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(20),
                               ),
-                              child: const Icon(Icons.edit, size: 20),
+                              child: Text(
+                                interest,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 20),
+
+                        // Stats
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: [
+                            _StatColumn(
+                              label: 'Posts',
+                              value: user.postsCount.toString(),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
+                            Container(
+                              width: 1,
+                              height: 50,
+                              color: Colors.grey.shade800,
+                            ),
+                            _StatColumn(
+                              label: 'Followers',
+                              value: _formatCount(user.followersCount),
+                            ),
+                            Container(
+                              width: 1,
+                              height: 50,
+                              color: Colors.grey.shade800,
+                            ),
+                            _StatColumn(
+                              label: 'Following',
+                              value: _formatCount(user.followingCount),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
 
-                      // Name
-                      Text(
-                        user.name,
-                        style: textTheme.titleLarge?.copyWith(fontSize: 24),
-                      ),
-                      const SizedBox(height: 4),
+                        // Action Buttons
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: Container(
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      Color(0xFF667eea),
+                                      Color(0xFF764ba2),
+                                    ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(12),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(
+                                        0xFF667eea,
+                                      ).withOpacity(0.3),
+                                      blurRadius: 12,
+                                      spreadRadius: 2,
+                                    ),
+                                  ],
+                                ),
+                                // ** 5. WIRE UP EDIT PROFILE BUTTON **
+                                child: ElevatedButton(
+                                  onPressed: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        // Pass the user data to the edit page
+                                        builder: (context) =>
+                                            EditProfilePage(user: user),
+                                      ),
+                                    );
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.transparent,
+                                    shadowColor: Colors.transparent,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'Edit Profile',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Container(
+                              height: 44,
+                              width: 44,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF1E1E1E),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: IconButton(
+                                icon: const Icon(Icons.share_outlined),
+                                onPressed: () {},
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
 
-                      // Bio
-                      Text(
-                        user.bio ?? 'No bio yet',
-                        textAlign: TextAlign.center,
-                        style: textTheme.bodyMedium,
-                        maxLines: 3,
+                // ... (Rest of file is identical: Story Highlights, Tabs, Tab Content)
+                SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 20),
+                        child: Text(
+                          'Highlights',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
-                      const SizedBox(height: 20),
-
-                      // Stats
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          _StatItem(
-                            label: 'POSTS',
-                            value: user.postsCount.toString(),
-                          ),
-                          Container(
-                            width: 1,
-                            height: 40,
-                            color: theme.dividerColor,
-                          ),
-                          _StatItem(
-                            label: 'FOLLOWERS',
-                            value: user.followersCount.toString(),
-                          ),
-                          Container(
-                            width: 1,
-                            height: 40,
-                            color: theme.dividerColor,
-                          ),
-                          _StatItem(
-                            label: 'FOLLOWING',
-                            value: user.followingCount.toString(),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-
-                      // Edit profile button
+                      const SizedBox(height: 12),
                       SizedBox(
-                        width: double.infinity,
-                        height: 44,
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    EditProfilePage(user: user),
-                              ),
-                            ).then((_) {
-                              // After returning from edit, reload profile
-                              context.read<ProfileBloc>().add(
-                                LoadProfileEvent('user_123'),
-                              );
-                            });
+                        height: 90,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          itemCount: 6,
+                          itemBuilder: (context, index) {
+                            return _HighlightItem(
+                              index: index,
+                              title: [
+                                'Travel',
+                                'Food',
+                                'Tech',
+                                'Friends',
+                                'Work',
+                                'New',
+                              ][index],
+                            );
                           },
-                          icon: const Icon(Icons.edit_outlined, size: 18),
-                          label: const Text('Edit Profile'),
-                          // Use theme style
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: textTheme.bodyLarge?.color,
-                            side: BorderSide(color: theme.colorScheme.primary),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
                         ),
                       ),
                     ],
@@ -176,163 +430,193 @@ class _ProfilePageState extends State<ProfilePage>
                 ),
 
                 // Tabs
-                Container(
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(color: theme.dividerColor, width: 1),
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _StickyTabBarDelegate(
+                    TabBar(
+                      controller: _tabController,
+                      indicatorColor: const Color(0xFF6C5CE7),
+                      indicatorWeight: 3,
+                      labelColor: Colors.white,
+                      unselectedLabelColor: Colors.grey.shade600,
+                      tabs: const [
+                        Tab(icon: Icon(Icons.grid_on)),
+                        Tab(icon: Icon(Icons.video_library_outlined)),
+                        Tab(icon: Icon(Icons.person_pin_outlined)),
+                        Tab(icon: Icon(Icons.bookmark_border)),
+                      ],
                     ),
-                  ),
-                  child: TabBar(
-                    controller: _tabController,
-                    indicatorColor: theme.colorScheme.primary,
-                    labelColor: theme.colorScheme.primary,
-                    unselectedLabelColor: textTheme.bodyMedium?.color,
-                    tabs: const [
-                      Tab(text: 'Posts'),
-                      Tab(text: 'Stories'),
-                      Tab(text: 'Activities'),
-                    ],
                   ),
                 ),
 
-                // Tab content
-                Expanded(
+                // Tab Content
+                SliverFillRemaining(
                   child: TabBarView(
                     controller: _tabController,
                     children: [
-                      // Posts grid
-                      GridView.builder(
-                        padding: const EdgeInsets.all(2),
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 3,
-                              crossAxisSpacing: 2,
-                              mainAxisSpacing: 2,
-                            ),
-                        itemCount: 12,
-                        itemBuilder: (context, index) {
-                          return Container(
-                            color: theme.colorScheme.surface,
-                            child: Center(
-                              child: Icon(
-                                Icons.image,
-                                size: 48,
-                                color: theme.colorScheme.primary.withOpacity(
-                                  0.5,
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-
-                      // Stories
-                      Center(
-                        child: Text(
-                          'No stories yet',
-                          style: textTheme.bodyMedium,
-                        ),
-                      ),
-
-                      // Activities
-                      ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: 4,
-                        itemBuilder: (context, index) {
-                          return Container(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.surface,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 60,
-                                  height: 60,
-                                  decoration: BoxDecoration(
-                                    color: theme.colorScheme.background,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Icon(
-                                    Icons.event,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        index == 0
-                                            ? 'Mountain Peaks & Serenity'
-                                            : index == 1
-                                            ? 'Urban Glow at Midnight'
-                                            : index == 2
-                                            ? 'Whispers of the Forest'
-                                            : 'Golden Hour by the Sea',
-                                        style: textTheme.bodyLarge?.copyWith(
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        'An unforgettable journey through the...',
-                                        style: textTheme.bodyMedium,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Row(
-                                        children: [
-                                          Icon(
-                                            Icons.favorite,
-                                            size: 14,
-                                            color: textTheme.labelSmall?.color,
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            '${120 + index * 30}',
-                                            style: textTheme.labelSmall,
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Icon(
-                                            Icons.comment,
-                                            size: 14,
-                                            color: textTheme.labelSmall?.color,
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            '${34 + index * 6}',
-                                            style: textTheme.labelSmall,
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
+                      _buildPostsGrid(),
+                      _buildVideosGrid(),
+                      _buildTaggedGrid(),
+                      _buildSavedGrid(),
                     ],
                   ),
                 ),
               ],
             );
-          } else if (state is ProfileError) {
-            return Center(child: Text(state.message));
           }
-          return Center(
-            child: Text('No profile data', style: textTheme.bodyMedium),
-          );
+
+          // ** 6. HANDLE ERROR STATE **
+          if (state is ProfileError) {
+            return Center(
+              child: Text('Error loading profile: ${state.message}'),
+            );
+          }
+
+          return const Center(child: Text('Something went wrong.'));
         },
       ),
     );
+  }
+  // ... (rest of file is identical: _build*Grid methods, _formatCount, dispose, _StatColumn, _HighlightItem, _StickyTabBarDelegate)
+
+  Widget _buildPostsGrid() {
+    return GridView.builder(
+      padding: const EdgeInsets.all(2),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        crossAxisSpacing: 2,
+        mainAxisSpacing: 2,
+      ),
+      itemCount: 24,
+      itemBuilder: (context, index) {
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.network(
+              'https://picsum.photos/seed/${index + 200}/300/300',
+              fit: BoxFit.cover,
+            ),
+            if (index % 7 == 0)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Icon(
+                  Icons.video_library,
+                  color: Colors.white,
+                  shadows: [
+                    Shadow(color: Colors.black.withOpacity(0.5), blurRadius: 4),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildVideosGrid() {
+    return GridView.builder(
+      padding: const EdgeInsets.all(2),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 2,
+        mainAxisSpacing: 2,
+        childAspectRatio: 0.6,
+      ),
+      itemCount: 12,
+      itemBuilder: (context, index) {
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.network(
+              'https://picsum.photos/seed/${index + 400}/300/500',
+              fit: BoxFit.cover,
+            ),
+            const Center(
+              child: Icon(
+                Icons.play_circle_outline,
+                size: 50,
+                color: Colors.white,
+              ),
+            ),
+            Positioned(
+              bottom: 8,
+              left: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.6),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: const Text(
+                  '2:34',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildTaggedGrid() {
+    return GridView.builder(
+      padding: const EdgeInsets.all(2),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        crossAxisSpacing: 2,
+        mainAxisSpacing: 2,
+      ),
+      itemCount: 15,
+      itemBuilder: (context, index) {
+        return Image.network(
+          'https://picsum.photos/seed/${index + 600}/300/300',
+          fit: BoxFit.cover,
+        );
+      },
+    );
+  }
+
+  Widget _buildSavedGrid() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.grey.shade800, width: 2),
+            ),
+            child: const Icon(Icons.bookmark_border, size: 50),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Save posts for later',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Bookmark posts you want to revisit',
+            style: TextStyle(color: Colors.grey.shade600),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatCount(int count) {
+    if (count >= 1000000) {
+      return '${(count / 1000000).toStringAsFixed(1)}M';
+    } else if (count >= 1000) {
+      return '${(count / 1000).toStringAsFixed(1)}K';
+    }
+    return count.toString();
   }
 
   @override
@@ -342,23 +626,105 @@ class _ProfilePageState extends State<ProfilePage>
   }
 }
 
-class _StatItem extends StatelessWidget {
+class _StatColumn extends StatelessWidget {
   final String label;
   final String value;
 
-  const _StatItem({required this.label, required this.value});
+  const _StatColumn({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
-    // Use theme
-    final textTheme = Theme.of(context).textTheme;
-
     return Column(
       children: [
-        Text(value, style: textTheme.titleLarge),
+        Text(
+          value,
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+        ),
         const SizedBox(height: 4),
-        Text(label, style: textTheme.labelSmall),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            color: Colors.grey.shade600,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
       ],
     );
+  }
+}
+
+class _HighlightItem extends StatelessWidget {
+  final int index;
+  final String title;
+
+  const _HighlightItem({required this.index, required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 12),
+      child: Column(
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                colors: [Color(0xFF667eea), Color(0xFF764ba2)],
+              ),
+            ),
+            padding: const EdgeInsets.all(2),
+            child: Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Theme.of(context).scaffoldBackgroundColor,
+              ),
+              padding: const EdgeInsets.all(2),
+              child: CircleAvatar(
+                backgroundImage: NetworkImage(
+                  'https://picsum.photos/seed/${index + 700}/200/200',
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StickyTabBarDelegate extends SliverPersistentHeaderDelegate {
+  final TabBar tabBar;
+
+  _StickyTabBarDelegate(this.tabBar);
+
+  @override
+  double get minExtent => tabBar.preferredSize.height;
+
+  @override
+  double get maxExtent => tabBar.preferredSize.height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return Container(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: tabBar,
+    );
+  }
+
+  @override
+  bool shouldRebuild(_StickyTabBarDelegate oldDelegate) {
+    return false;
   }
 }
