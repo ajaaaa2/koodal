@@ -1,154 +1,153 @@
+// lib/presentation/bloc/event/event_bloc.dart
+import 'dart:convert';
+import 'package:flutter_application_1/core/services/auth_storage.dart';
+import 'package:flutter_application_1/core/utils/constants.dart';
 import 'package:flutter_application_1/data/models/event_model.dart';
 import 'package:flutter_application_1/presentation/bloc/event/event_event.dart';
-import 'package:flutter_application_1/presentation/bloc/event/event_state.dart'
-    show
-        EventState,
-        EventLoading,
-        EventInitial,
-        EventsLoaded,
-        EventError,
-        EventDetailsLoaded,
-        EventCreated,
-        EventJoined;
+import 'package:flutter_application_1/presentation/bloc/event/event_state.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
-// --- This is our mock database ---
-// We define the full list of events *outside* the handler
-final _allEvents = [
-  EventModel(
-    id: '1',
-    title: 'Companio\'s Virtual Tech Summit',
-    description: 'Join us for an exciting tech summit',
-    dateTime: DateTime(2023, 12, 15, 21, 0),
-    location: 'Online Event',
-    organizer: 'Companio AI Group',
-    categories: ['Tech', 'AI'], // Added 'AI'
-    attendeesCount: 120,
-  ),
-  EventModel(
-    id: '2',
-    title: 'Neon Clash Gaming Championship',
-    description: 'Epic gaming tournament',
-    dateTime: DateTime(2024, 1, 20, 19, 0),
-    location: 'Pixel Arcade',
-    organizer: 'PixelPlay Community',
-    categories: ['Gaming'],
-    attendeesCount: 85,
-  ),
-  EventModel(
-    id: '3',
-    title: 'Outdoor Adventure Meetup',
-    description: 'Hiking, camping, and more.',
-    dateTime: DateTime(2024, 2, 10, 9, 0),
-    location: 'Mountain View Park',
-    organizer: 'Trailblazers Club',
-    categories: ['Outdoor'],
-    attendeesCount: 45,
-  ),
-  EventModel(
-    id: '4',
-    title: 'Indie Music Fest',
-    description: 'Live performances from local bands.',
-    dateTime: DateTime(2024, 1, 25, 18, 0),
-    location: 'The Sound Stage',
-    organizer: 'LocalVibes Prod.',
-    categories: ['Music'],
-    attendeesCount: 200,
-  ),
-  EventModel(
-    id: '5',
-    title: 'Modern Art Exhibition',
-    description: 'Featuring works from emerging artists.',
-    dateTime: DateTime(2024, 2, 1, 11, 0),
-    location: 'The Gallery',
-    organizer: 'Creative Collective',
-    categories: ['Art'],
-    attendeesCount: 75,
-  ),
-];
-// --- End of mock database ---
+// --- The mock database list has been removed ---
 
 class EventBloc extends Bloc<EventEvent, EventState> {
+  // --- ADD HTTP CLIENT AND AUTH STORAGE ---
+  final http.Client _httpClient = http.Client();
+  final AuthStorage _authStorage = AuthStorage();
+  // ------------------------------------
+
   EventBloc() : super(EventInitial()) {
-    on<LoadEventsEvent>(_onLoadEvents); // <-- We will fix this one
+    on<LoadEventsEvent>(_onLoadEvents);
     on<LoadEventDetailsEvent>(_onLoadEventDetails);
     on<CreateEventEvent>(_onCreateEvent);
     on<JoinEventEvent>(_onJoinEvent);
   }
 
-  // --- THIS IS THE FIXED FUNCTION ---
+  // --- REPLACE _onLoadEvents ---
   Future<void> _onLoadEvents(
       LoadEventsEvent event, Emitter<EventState> emit) async {
     emit(EventLoading());
     try {
-      await Future.delayed(const Duration(milliseconds: 500));
+      final token = await _authStorage.getToken();
+      if (token == null) return emit(EventError('Not authenticated'));
 
-      // 1. Get the category from the event
-      final category = event.category;
+      // Pass the category as a query parameter
+      final uri = Uri.parse(
+          '${AppConstants.baseUrl}/events?category=${event.category}');
 
-      // 2. Filter the master list
-      List<EventModel> filteredEvents;
-      if (category == 'All') {
-        // If 'All', return the whole list
-        filteredEvents = _allEvents;
+      final response = await _httpClient.get(
+        uri,
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        final events =
+            data.map((json) => EventModel.fromJson(json)).toList();
+        emit(EventsLoaded(events));
       } else {
-        // Otherwise, filter the list
-        filteredEvents = _allEvents
-            .where((eventModel) => eventModel.categories.contains(category))
-            .toList();
+        emit(EventError(
+            jsonDecode(response.body)['message'] ?? 'Failed to load events'));
       }
-
-      // 3. Emit the *filtered* list
-      emit(EventsLoaded(filteredEvents));
     } catch (e) {
       emit(EventError(e.toString()));
     }
   }
-  // --- END OF FIX ---
 
+  // --- REPLACE _onLoadEventDetails ---
   Future<void> _onLoadEventDetails(
       LoadEventDetailsEvent event, Emitter<EventState> emit) async {
     emit(EventLoading());
     try {
-      // Find the event from our master list or use a default
-      final eventModel = _allEvents.firstWhere(
-        (e) => e.id == event.eventId,
-        orElse: () => EventModel(
-          id: event.eventId,
-          title: 'Event Not Found',
-          description: 'Could not find details for this event.',
-          dateTime: DateTime.now(),
-          location: 'Unknown',
-          organizer: 'Unknown',
-          categories: [],
-          attendeesCount: 0,
-        ),
+      final token = await _authStorage.getToken();
+      if (token == null) return emit(EventError('Not authenticated'));
+
+      final response = await _httpClient.get(
+        Uri.parse('${AppConstants.baseUrl}/events/${event.eventId}'),
+        headers: {'Authorization': 'Bearer $token'},
       );
-      emit(EventDetailsLoaded(eventModel));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final eventModel = EventModel.fromJson(data);
+        emit(EventDetailsLoaded(eventModel));
+      } else {
+        emit(EventError(
+            jsonDecode(response.body)['message'] ?? 'Event not found'));
+      }
     } catch (e) {
       emit(EventError(e.toString()));
     }
   }
 
+  // --- REPLACE _onCreateEvent ---
   Future<void> _onCreateEvent(
       CreateEventEvent event, Emitter<EventState> emit) async {
     emit(EventLoading());
     try {
-      await Future.delayed(const Duration(seconds: 1));
-      // In a real app, you'd add 'event.eventModel' to your database
-      emit(EventCreated());
+      final token = await _authStorage.getToken();
+      if (token == null) return emit(EventError('Not authenticated'));
+
+      var request = http.MultipartRequest(
+        'POST',
+        Uri.parse('${AppConstants.baseUrl}/events'),
+      );
+
+      request.headers.addAll({'Authorization': 'Bearer $token'});
+
+      // Add text fields
+      request.fields['title'] = event.event.title;
+      request.fields['description'] = event.event.description;
+      request.fields['location'] = event.event.location;
+      request.fields['date'] = event.event.dateTime.toIso8601String();
+      request.fields['categories'] =
+          jsonEncode(event.event.categories); // Send as JSON string
+
+      // Add image file
+      if (event.event.imageUrl != null) {
+        request.files.add(
+          await http.MultipartFile.fromPath(
+            'media', // Matches the backend route
+            event.event.imageUrl!, // This is the file path from the image picker
+            contentType: MediaType('image', 'jpeg'), // Adjust as needed
+          ),
+        );
+      }
+
+      final response = await request.send();
+
+      if (response.statusCode == 201) {
+        emit(EventCreated());
+        // The listener in create_event_page.dart will handle popping the page.
+      } else {
+        final responseBody = await response.stream.bytesToString();
+        emit(EventError(
+            jsonDecode(responseBody)['message'] ?? 'Failed to create event'));
+      }
     } catch (e) {
       emit(EventError(e.toString()));
     }
   }
 
+  // --- REPLACE _onJoinEvent ---
   Future<void> _onJoinEvent(
       JoinEventEvent event, Emitter<EventState> emit) async {
     try {
-      // No loading state needed, this can be optimistic
-      await Future.delayed(const Duration(milliseconds: 500));
-      // In a real app, you'd update the event in the database
-      emit(EventJoined());
+      final token = await _authStorage.getToken();
+      if (token == null) return emit(EventError('Not authenticated'));
+
+      final response = await _httpClient.post(
+        Uri.parse('${AppConstants.baseUrl}/events/${event.eventId}/join'),
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200) {
+        emit(EventJoined());
+      } else {
+        emit(EventError(
+            jsonDecode(response.body)['message'] ?? 'Failed to join event'));
+      }
     } catch (e) {
       emit(EventError(e.toString()));
     }

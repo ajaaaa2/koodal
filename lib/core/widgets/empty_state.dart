@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+// --- ADD IMPORTS ---
+import 'package:flutter_application_1/core/widgets/gradient_button.dart';
+import 'package:flutter_application_1/core/utils/constants.dart';
 
 class EmptyState extends StatelessWidget {
   final IconData icon;
@@ -25,6 +28,7 @@ class EmptyState extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
+              // ... (Icon container unchanged)
               padding: const EdgeInsets.all(30),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
@@ -43,6 +47,7 @@ class EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             Text(
+              // ... (Text unchanged)
               title,
               style: const TextStyle(
                 fontSize: 22,
@@ -53,6 +58,7 @@ class EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
+              // ... (Text unchanged)
               message,
               style: TextStyle(
                 fontSize: 15,
@@ -63,35 +69,25 @@ class EmptyState extends StatelessWidget {
             ),
             if (onAction != null) ...[
               const SizedBox(height: 32),
+              // --- USE GRADIENTBUTTON ---
+              // Sized to match the old button
               SizedBox(
                 width: 200,
-                height: 48,
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF667eea), Color(0xFF764ba2)],
-                    ),
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: ElevatedButton(
-                    onPressed: onAction,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                    ),
-                    child: Text(
-                      actionLabel ?? 'Get Started',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                      ),
+                child: GradientButton(
+                  onPressed: onAction,
+                  gradientColors: AppConstants.purpleGradient,
+                  height: 48,
+                  borderRadius: 24,
+                  child: Text(
+                    actionLabel ?? 'Get Started',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
                     ),
                   ),
                 ),
               ),
+              // --- END OF REPLACEMENT ---
             ],
           ],
         ),

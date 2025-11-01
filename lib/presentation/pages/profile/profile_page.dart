@@ -1,11 +1,21 @@
 // presentation/pages/profile/profile_page.dart
 
 import 'package:flutter/material.dart';
-import 'package:flutter_application_1/presentation/pages/profile/edit_profile_page.dart'; // ** 1. ADD EDIT_PROFILE_PAGE IMPORT **
+import 'package:flutter_application_1/presentation/pages/profile/edit_profile_page.dart';
 import 'package:flutter_application_1/presentation/pages/profile/settings_page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-// ** 2. ADD ALL NECESSARY BLOC IMPORTS **
+// --- ADDED/CHANGED IMPORTS ---
+import 'package:flutter_application_1/data/models/story_model.dart';
+import 'package:flutter_application_1/presentation/pages/story/story_viewer.dart';
+import 'package:flutter_application_1/presentation/bloc/story/story_bloc.dart';
+import 'package:flutter_application_1/presentation/bloc/story/story_event.dart';
+import 'package:flutter_application_1/presentation/bloc/story/story_state.dart';
+// --- ADDED GradientButton ---
+import 'package:flutter_application_1/core/widgets/gradient_button.dart';
+import 'package:flutter_application_1/core/utils/constants.dart';
+// ---
+
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/auth/auth_state.dart';
 import '../../bloc/profile/profile_bloc.dart';
@@ -13,7 +23,11 @@ import '../../bloc/profile/profile_event.dart';
 import '../../bloc/profile/profile_state.dart';
 
 class ModernProfilePage extends StatefulWidget {
-  const ModernProfilePage({Key? key}) : super(key: key);
+  // --- 1. ADD userId. This page can now show any profile ---
+  final String? userId;
+
+  // --- 2. UPDATE CONSTRUCTOR ---
+  const ModernProfilePage({Key? key, this.userId}) : super(key: key);
 
   @override
   State<ModernProfilePage> createState() => _ModernProfilePageState();
@@ -22,82 +36,218 @@ class ModernProfilePage extends StatefulWidget {
 class _ModernProfilePageState extends State<ModernProfilePage>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  bool isFollowing = false;
+  // --- 3. ADD a variable to store the ID we need to load ---
+  late String _profileUserIdToLoad;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 4, vsync: this);
-
-    // ** 3. ADD SMARTER PROFILE LOADING **
     _loadProfileIfNeeded();
   }
 
   void _loadProfileIfNeeded() {
-    // Get the current states
     final authState = context.read<AuthBloc>().state;
-    final profileState = context.read<ProfileBloc>().state;
 
-    // Only proceed if we are authenticated
-    if (authState is AuthAuthenticated) {
-      final userId = authState.userId;
-
-      // Check if profile is already loaded for this user OR is loading
-      if (profileState is ProfileLoaded && profileState.user.id == userId) {
-        // Data is already correct, do nothing
-        return;
-      }
-      if (profileState is ProfileLoading) {
-        // Already loading, do nothing
-        return;
-      }
-
-      // Otherwise, dispatch the event
-      context.read<ProfileBloc>().add(LoadProfileEvent(userId));
+    // --- 4. DETERMINE WHICH USER ID TO LOAD ---
+    if (widget.userId != null) {
+      // If a userId was passed to the widget, load that one.
+      _profileUserIdToLoad = widget.userId!;
+    } else if (authState is AuthAuthenticated) {
+      // Otherwise, load the authenticated user's profile.
+      _profileUserIdToLoad = authState.userId;
     } else {
-      // This case shouldn't happen if user is on this page,
-      // but it's good practice.
-      print("Cannot load profile, user is not authenticated.");
+      // If no ID and not logged in, we can't load anything.
+      print(
+        "Cannot load profile, no user ID specified and user is not authenticated.",
+      );
+      return;
+    }
+
+    final profileState = context.read<ProfileBloc>().state;
+    // Check if the correct profile is already loaded
+    if (profileState is ProfileLoaded &&
+        profileState.user.id == _profileUserIdToLoad) {
+      // If profile is loaded, load user stories (highlights)
+      context.read<StoryBloc>().add(LoadUserStoriesEvent(_profileUserIdToLoad));
+      return;
+    }
+
+    // Dispatch profile load
+    context.read<ProfileBloc>().add(LoadProfileEvent(_profileUserIdToLoad));
+    // Also dispatch highlights load
+    context.read<StoryBloc>().add(LoadUserStoriesEvent(_profileUserIdToLoad));
+  }
+
+  // --- 5. A HELPER WIDGET FOR ACTION BUTTONS ---
+  // We'll use this to show the correct buttons (Follow vs Edit)
+  Widget _buildActionButtons(ProfileLoaded state, AuthAuthenticated authState) {
+    final theme = Theme.of(context);
+    final user = state.user;
+    final isCurrentUser = user.id == authState.userId;
+
+    if (isCurrentUser) {
+      // --- THIS IS THE CURRENT USER'S PROFILE ---
+      return Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: GradientButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => EditProfilePage(user: user),
+                  ),
+                );
+              },
+              gradientColors: AppConstants.purpleGradient,
+              height: 44,
+              borderRadius: 12,
+              child: const Text(
+                'Edit Profile',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Container(
+            height: 44,
+            width: 44,
+            decoration: BoxDecoration(
+              color: const Color(0xFF1E1E1E),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: IconButton(
+              icon: const Icon(Icons.share_outlined),
+              onPressed: () {},
+            ),
+          ),
+        ],
+      );
+    } else {
+      // --- THIS IS SOMEONE ELSE'S PROFILE ---
+      return Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: GradientButton(
+              onPressed: () {
+                // --- DISPATCH THE FOLLOW EVENT ---
+                context.read<ProfileBloc>().add(FollowUserEvent(user.id));
+              },
+              // --- CHANGE GRADIENT/TEXT BASED ON isFollowing ---
+              gradientColors: user.isFollowing
+                  ? [Colors.grey.shade800, Colors.grey.shade900]
+                  : AppConstants.purpleGradient,
+              height: 44,
+              borderRadius: 12,
+              child: Text(
+                user.isFollowing ? 'Unfollow' : 'Follow',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                  color: user.isFollowing ? Colors.grey.shade400 : Colors.white,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Container(
+            height: 44,
+            decoration: BoxDecoration(
+              color: const Color(0xFF1E1E1E),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: IconButton(
+              icon: const Icon(Icons.chat_bubble_outline),
+              onPressed: () {
+                // TODO: Navigate to chat page
+              },
+            ),
+          ),
+        ],
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    // --- 6. GET AuthState to check who is logged in ---
+    final authState = context.watch<AuthBloc>().state;
+
     return Scaffold(
-      body: BlocBuilder<ProfileBloc, ProfileState>(
+      body: BlocConsumer<ProfileBloc, ProfileState>(
+        // --- 7. LISTEN for profile load/error ---
+        // This ensures if we navigate from one profile to another,
+        // it reloads the correct data
+        listenWhen: (prev, curr) {
+          return curr is ProfileLoaded || curr is ProfileError;
+        },
+        listener: (context, state) {
+          if (state is ProfileLoaded && state.user.id != _profileUserIdToLoad) {
+            // The BLoC loaded a profile, but it's not the one we want
+            // (e.g., it's the old one). Force a reload of the correct one.
+            _loadProfileIfNeeded();
+          } else if (state is ProfileError) {
+            // Handle error, maybe pop back
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(state.message),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+        },
+        // --- 8. BUILD based on profile state ---
         builder: (context, state) {
-          // ** 4. UPDATE LOADING AND ERROR STATES **
-          if (state is ProfileLoading || state is ProfileInitial) {
+          if (state is ProfileLoading && !(state is ProfileLoaded)) {
             return const Center(child: CircularProgressIndicator());
           }
 
           if (state is ProfileLoaded) {
             final user = state.user;
+
+            // --- 9. Check if it's the current user ---
+            final bool isCurrentUser =
+                (authState is AuthAuthenticated) &&
+                (user.id == authState.userId);
+
             return CustomScrollView(
               slivers: [
                 // Cover Photo with Avatar
                 SliverAppBar(
                   expandedHeight: 280,
                   pinned: true,
-                  backgroundColor: Colors.transparent, // Fix for solid color
-                  elevation: 0, // Remove shadow
-                  actions: [
-                    IconButton(
-                      icon: const Icon(Icons.settings_outlined),
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => ModernSettingsPage(),
+                  backgroundColor: Colors.transparent,
+                  elevation: 0,
+                  // --- 10. Show settings ONLY if it's the current user ---
+                  actions: isCurrentUser
+                      ? [
+                          IconButton(
+                            icon: const Icon(Icons.settings_outlined),
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => ModernSettingsPage(),
+                                ),
+                              );
+                            },
                           ),
-                        );
-                      },
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.more_vert),
-                      onPressed: () {},
-                    ),
-                  ],
+                          IconButton(
+                            icon: const Icon(Icons.more_vert),
+                            onPressed: () {},
+                          ),
+                        ]
+                      : [
+                          IconButton(
+                            icon: const Icon(Icons.more_vert),
+                            onPressed: () {
+                              // TODO: Show "Report" or "Block"
+                            },
+                          ),
+                        ],
                   flexibleSpace: FlexibleSpaceBar(
                     background: Stack(
                       fit: StackFit.expand,
@@ -190,7 +340,6 @@ class _ModernProfilePageState extends State<ModernProfilePage>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // ... (Name, username, bio, interests, stats are all fine)
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -314,81 +463,16 @@ class _ModernProfilePageState extends State<ModernProfilePage>
                         ),
                         const SizedBox(height: 20),
 
-                        // Action Buttons
-                        Row(
-                          children: [
-                            Expanded(
-                              flex: 3,
-                              child: Container(
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: [
-                                      Color(0xFF667eea),
-                                      Color(0xFF764ba2),
-                                    ],
-                                  ),
-                                  borderRadius: BorderRadius.circular(12),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(
-                                        0xFF667eea,
-                                      ).withOpacity(0.3),
-                                      blurRadius: 12,
-                                      spreadRadius: 2,
-                                    ),
-                                  ],
-                                ),
-                                // ** 5. WIRE UP EDIT PROFILE BUTTON **
-                                child: ElevatedButton(
-                                  onPressed: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        // Pass the user data to the edit page
-                                        builder: (context) =>
-                                            EditProfilePage(user: user),
-                                      ),
-                                    );
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    shadowColor: Colors.transparent,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  child: const Text(
-                                    'Edit Profile',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Container(
-                              height: 44,
-                              width: 44,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF1E1E1E),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: IconButton(
-                                icon: const Icon(Icons.share_outlined),
-                                onPressed: () {},
-                              ),
-                            ),
-                          ],
-                        ),
+                        // --- 11. USE THE HELPER WIDGET ---
+                        // It will show the correct buttons
+                        if (authState is AuthAuthenticated)
+                          _buildActionButtons(state, authState),
                       ],
                     ),
                   ),
                 ),
 
-                // ... (Rest of file is identical: Story Highlights, Tabs, Tab Content)
+                // --- Story Highlights (UPDATED) ---
                 SliverToBoxAdapter(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -406,21 +490,54 @@ class _ModernProfilePageState extends State<ModernProfilePage>
                       const SizedBox(height: 12),
                       SizedBox(
                         height: 90,
-                        child: ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          itemCount: 6,
-                          itemBuilder: (context, index) {
-                            return _HighlightItem(
-                              index: index,
-                              title: [
-                                'Travel',
-                                'Food',
-                                'Tech',
-                                'Friends',
-                                'Work',
-                                'New',
-                              ][index],
+                        // --- WRAP WITH BLOCBUILDER ---
+                        child: BlocBuilder<StoryBloc, StoryState>(
+                          builder: (context, storyState) {
+                            if (storyState is StoriesLoaded) {
+                              return ListView.builder(
+                                scrollDirection: Axis.horizontal,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                itemCount: storyState.stories.length,
+                                itemBuilder: (context, index) {
+                                  final highlight = storyState.stories[index];
+
+                                  // --- 12. (HERO FIX) CREATE UNIQUE TAG ---
+                                  final heroTag =
+                                      'profile_${highlight.username}_$index';
+
+                                  return GestureDetector(
+                                    onTap: () {
+                                      Navigator.push(
+                                        context,
+                                        PageRouteBuilder(
+                                          opaque: false,
+                                          pageBuilder: (context, _, __) =>
+                                              StoryViewer(
+                                                userStories: storyState.stories,
+                                                initialUserIndex: index,
+                                                // --- 13. (HERO FIX) PASS SOURCE TAG ---
+                                                heroTagSource: 'profile',
+                                              ),
+                                        ),
+                                      );
+                                    },
+                                    // --- 14. (HERO FIX) WRAP WITH HERO ---
+                                    child: Hero(
+                                      tag: heroTag,
+                                      child: _HighlightItem(
+                                        imageUrl: highlight.avatarUrl,
+                                        title: highlight.username,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              );
+                            }
+                            // Show shimmer or loading
+                            return const Center(
+                              child: CircularProgressIndicator(),
                             );
                           },
                         ),
@@ -431,6 +548,7 @@ class _ModernProfilePageState extends State<ModernProfilePage>
 
                 // Tabs
                 SliverPersistentHeader(
+                  // ... (Tabs code is unchanged)
                   pinned: true,
                   delegate: _StickyTabBarDelegate(
                     TabBar(
@@ -451,6 +569,7 @@ class _ModernProfilePageState extends State<ModernProfilePage>
 
                 // Tab Content
                 SliverFillRemaining(
+                  // ... (TabBarView code is unchanged)
                   child: TabBarView(
                     controller: _tabController,
                     children: [
@@ -465,7 +584,6 @@ class _ModernProfilePageState extends State<ModernProfilePage>
             );
           }
 
-          // ** 6. HANDLE ERROR STATE **
           if (state is ProfileError) {
             return Center(
               child: Text('Error loading profile: ${state.message}'),
@@ -477,6 +595,7 @@ class _ModernProfilePageState extends State<ModernProfilePage>
       ),
     );
   }
+
   // ... (rest of file is identical: _build*Grid methods, _formatCount, dispose, _StatColumn, _HighlightItem, _StickyTabBarDelegate)
 
   Widget _buildPostsGrid() {
@@ -655,10 +774,10 @@ class _StatColumn extends StatelessWidget {
 }
 
 class _HighlightItem extends StatelessWidget {
-  final int index;
+  final String imageUrl;
   final String title;
 
-  const _HighlightItem({required this.index, required this.title});
+  const _HighlightItem({required this.imageUrl, required this.title});
 
   @override
   Widget build(BuildContext context) {
@@ -682,11 +801,7 @@ class _HighlightItem extends StatelessWidget {
                 color: Theme.of(context).scaffoldBackgroundColor,
               ),
               padding: const EdgeInsets.all(2),
-              child: CircleAvatar(
-                backgroundImage: NetworkImage(
-                  'https://picsum.photos/seed/${index + 700}/200/200',
-                ),
-              ),
+              child: CircleAvatar(backgroundImage: NetworkImage(imageUrl)),
             ),
           ),
           const SizedBox(height: 4),

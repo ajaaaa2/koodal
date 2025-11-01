@@ -53,7 +53,7 @@ class AppTheme {
       // --- BUTTONS ---
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: primaryColor,
+          backgroundColor: const Color.fromARGB(255, 79, 79, 82),
           foregroundColor: textPrimary,
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
           shape: RoundedRectangleBorder(

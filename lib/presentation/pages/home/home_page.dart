@@ -1,18 +1,28 @@
 // presentation/pages/home/home_page.dart
 
 import 'package:flutter/material.dart';
+import 'package:flutter_application_1/presentation/bloc/notification/notification_event.dart';
+import 'package:flutter_application_1/presentation/pages/notifications/notifications_page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter_application_1/presentation/pages/post/create_post_page.dart';
 import 'package:flutter_application_1/presentation/bloc/navigation/navigation_cubit.dart';
-
 import '../../bloc/post/post_bloc.dart';
 import '../../bloc/post/post_event.dart';
 import '../../bloc/post/post_state.dart';
-
-// ** 1. ADD PROFILE BLOC IMPORTS **
 import 'package:flutter_application_1/presentation/bloc/profile/profile_bloc.dart';
 import 'package:flutter_application_1/presentation/bloc/profile/profile_state.dart';
+import 'package:flutter_application_1/data/models/story_model.dart';
+import 'package:flutter_application_1/presentation/pages/story/story_viewer.dart';
+import 'package:flutter_application_1/core/widgets/empty_state.dart';
+import 'package:flutter_application_1/presentation/pages/post/post_detail_page.dart';
+import 'package:flutter_application_1/presentation/widgets/post_card.dart';
+import 'package:flutter_application_1/presentation/bloc/story/story_bloc.dart';
+import 'package:flutter_application_1/presentation/bloc/story/story_event.dart';
+import 'package:flutter_application_1/presentation/bloc/story/story_state.dart';
+import 'package:flutter_application_1/core/utils/constants.dart';
+import 'package:flutter_application_1/presentation/bloc/notification/notification_bloc.dart';
+import 'package:flutter_application_1/presentation/bloc/notification/notification_state.dart';
 
 class ModernHomePage extends StatefulWidget {
   const ModernHomePage({Key? key}) : super(key: key);
@@ -23,17 +33,23 @@ class ModernHomePage extends StatefulWidget {
 
 class _ModernHomePageState extends State<ModernHomePage>
     with SingleTickerProviderStateMixin {
-  // ... (initState, dispose, _onRefresh, _handleDoubleTapLike are all fine)
   late AnimationController _likeAnimationController;
   String? _animatingPostId;
+  // --- ADD IMAGEPICKER INSTANCE ---
+  final ImagePicker _picker = ImagePicker();
 
   @override
   void initState() {
     super.initState();
+    // --- LOAD DATA FROM BLOCS ---
     context.read<PostBloc>().add(LoadPostsEvent());
+    context.read<StoryBloc>().add(LoadStoriesEvent());
+    context.read<NotificationBloc>().add(LoadNotificationsEvent());
+    // ---
+
     _likeAnimationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 400),
+      duration: AppConstants.mediumDuration,
     );
   }
 
@@ -45,6 +61,8 @@ class _ModernHomePageState extends State<ModernHomePage>
 
   Future<void> _onRefresh() async {
     context.read<PostBloc>().add(LoadPostsEvent());
+    context.read<StoryBloc>().add(LoadStoriesEvent());
+    context.read<NotificationBloc>().add(LoadNotificationsEvent());
   }
 
   void _handleDoubleTapLike(String postId) {
@@ -55,184 +73,329 @@ class _ModernHomePageState extends State<ModernHomePage>
     context.read<PostBloc>().add(LikePostEvent(postId));
   }
 
+  // --- UPDATED METHOD TO SHOW CAMERA/GALLERY CHOICE ---
+  Future<void> _addStory() async {
+    // Show a bottom sheet to choose source
+    final ImageSource? source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: const Color(0xFF1E1E1E),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera, color: Colors.white),
+              title: const Text(
+                'Take Photo',
+                style: TextStyle(color: Colors.white),
+              ),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library, color: Colors.white),
+              title: const Text(
+                'Choose from Gallery',
+                style: TextStyle(color: Colors.white),
+              ),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (source == null) return; // User dismissed the sheet
+
+    // Pick the image from the chosen source
+    final XFile? image = await _picker.pickImage(source: source);
+
+    if (image != null && mounted) {
+      // Add the event to the StoryBloc
+      context.read<StoryBloc>().add(AddStoryEvent(image));
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Story added!'),
+          backgroundColor: AppConstants.tealGradient[0],
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          // Modern App Bar
-          SliverAppBar(
-            // ... (SliverAppBar is fine from our previous step)
-            floating: true,
-            backgroundColor: theme.scaffoldBackgroundColor,
-            elevation: 0,
-            title: ShaderMask(
-              shaderCallback: (bounds) => const LinearGradient(
-                colors: [
-                  Color.fromARGB(255, 223, 225, 231),
-                  Color.fromARGB(255, 103, 101, 104),
-                ],
-              ).createShader(bounds),
-              child: const Text(
-                'Koodal',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                  letterSpacing: -0.5,
-                ),
-              ),
-            ),
-            actions: [
-              IconButton(
-                icon: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF667eea), Color(0xFF764ba2)],
-                    ),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.add, size: 20),
-                ),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      fullscreenDialog: true,
-                      builder: (context) => const ModernCreatePostPage(),
-                    ),
-                  );
-                },
-              ),
-              IconButton(
-                icon: Stack(
-                  children: [
-                    const Icon(Icons.favorite_border, size: 28),
-                    Positioned(
-                      right: 0,
-                      top: 0,
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFFF6B6B),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Text(
-                          '3',
-                          style: TextStyle(
-                            fontSize: 8,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
+      body: RefreshIndicator(
+        onRefresh: _onRefresh,
+        color: AppConstants.purpleGradient[0],
+        backgroundColor: theme.scaffoldBackgroundColor,
+        child: CustomScrollView(
+          slivers: [
+            // Modern App Bar
+            SliverAppBar(
+              floating: true,
+              backgroundColor: theme.scaffoldBackgroundColor,
+              elevation: 0,
+              title: ShaderMask(
+                shaderCallback: (bounds) => const LinearGradient(
+                  colors: [
+                    Color.fromARGB(255, 223, 225, 231),
+                    Color.fromARGB(255, 103, 101, 104),
                   ],
+                ).createShader(bounds),
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 180.0),
+                  child: const Text(
+                    'Koodal',
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
                 ),
-                onPressed: () {
-                  context.read<NavigationCubit>().navigateTo(1);
-                },
               ),
-              IconButton(
-                icon: const Icon(Icons.send_outlined, size: 28),
-                onPressed: () {
-                  context.read<NavigationCubit>().navigateTo(3);
-                },
-              ),
-              const SizedBox(width: 8),
-            ],
-          ),
+              actions: [
+                // Notification Badge
+                BlocBuilder<NotificationBloc, NotificationState>(
+                  builder: (context, state) {
+                    int notificationCount = 0;
+                    if (state is NotificationsLoaded) {
+                      notificationCount = state.notifications.length;
+                    }
 
-          // Stories Section
-          SliverToBoxAdapter(
-            child: SizedBox(
-              height: 110,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                itemCount: 10,
-                itemBuilder: (context, index) {
-                  // ** 2. ADD LOGIC FOR "YOUR STORY" (index 0) **
-                  if (index == 0) {
-                    // ** 3. WRAP "YOUR STORY" IN BLOCBUILDER **
-                    return BlocBuilder<ProfileBloc, ProfileState>(
-                      builder: (context, state) {
-                        String name = 'Your Story';
-                        String? avatarUrl =
-                            'https://picsum.photos/seed/100/200/200'; // Default
-
-                        if (state is ProfileLoaded) {
-                          name = state.user.name;
-                          avatarUrl = state.user.avatarUrl;
-                        }
-
-                        return _StoryItem(
-                          name: name,
-                          imageUrl:
-                              avatarUrl ??
-                              'https://picsum.photos/seed/100/200/200', // Provide fallback
-                          isYourStory: true,
-                          hasNewStory:
-                              false, // "Your Story" never has a gradient
+                    return IconButton(
+                      icon: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          const Icon(Icons.notification_add_rounded, size: 28),
+                          if (notificationCount > 0)
+                            Positioned(
+                              right: -4,
+                              top: -2,
+                              child: Container(
+                                padding: const EdgeInsets.all(
+                                  AppConstants.smallPadding / 2,
+                                ), // 4
+                                decoration: BoxDecoration(
+                                  color: AppConstants.pinkGradient[1],
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: theme.scaffoldBackgroundColor,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                constraints: const BoxConstraints(
+                                  minWidth: 16,
+                                  minHeight: 16,
+                                ),
+                                child: Text(
+                                  notificationCount.toString(),
+                                  style: const TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => NotificationsPage(),
+                          ),
                         );
                       },
                     );
-                  }
+                  },
+                ),
+                IconButton(
+                  icon: const Icon(Icons.send_outlined, size: 28),
+                  onPressed: () {
+                    context.read<NavigationCubit>().navigateTo(3);
+                  },
+                ),
+                const SizedBox(width: AppConstants.smallPadding),
+              ],
+            ),
 
-                  // Other user stories
-                  return _StoryItem(
-                    name: 'User ${index}',
-                    imageUrl:
-                        'https://picsum.photos/seed/${index + 100}/200/200',
-                    isYourStory: false,
-                    hasNewStory: index % 3 == 0,
-                  );
-                },
+            // Stories Section
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: 110,
+                child: BlocBuilder<StoryBloc, StoryState>(
+                  builder: (context, state) {
+                    if (state is StoriesLoaded) {
+                      final profileState = context.watch<ProfileBloc>().state;
+
+                      return ListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppConstants.buttonRadius, // 12
+                          vertical: AppConstants.smallPadding, // 8
+                        ),
+                        itemCount: state.stories.length,
+                        itemBuilder: (context, index) {
+                          final userStory = state.stories[index];
+
+                          if (index == 0) {
+                            String name = userStory.username;
+                            String? avatarUrl = userStory.avatarUrl;
+
+                            if (profileState is ProfileLoaded) {
+                              name = profileState.user.name;
+                              avatarUrl = profileState.user.avatarUrl;
+                            }
+
+                            return GestureDetector(
+                              // --- THIS NOW CALLS THE BOTTOM SHEET ---
+                              onTap: _addStory,
+                              child: _StoryItem(
+                                name: name,
+                                imageUrl:
+                                    avatarUrl ??
+                                    'https://picsum.photos/seed/100/200/200',
+                                isYourStory: true,
+                                hasNewStory: userStory.stories.length <= 1,
+                              ),
+                            );
+                          }
+
+                          // --- 1. CREATE THE UNIQUE TAG ---
+                          final heroTag = 'home_${userStory.username}_$index';
+
+                          // Other user stories
+                          return GestureDetector(
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                PageRouteBuilder(
+                                  opaque: false,
+                                  pageBuilder: (context, _, __) => StoryViewer(
+                                    userStories: state.stories,
+                                    initialUserIndex: index,
+                                    // --- 2. PASS THE SOURCE TAG ---
+                                    heroTagSource: 'home',
+                                  ),
+                                ),
+                              );
+                            },
+                            // --- 3. WRAP _StoryItem WITH HERO ---
+                            child: Hero(
+                              tag: heroTag,
+                              child: _StoryItem(
+                                name: userStory.username,
+                                imageUrl: userStory.avatarUrl,
+                                isYourStory: false,
+                                hasNewStory: true,
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    }
+
+                    return const Center(child: CircularProgressIndicator());
+                  },
+                ),
               ),
             ),
-          ),
 
-          // Posts Feed
-          SliverToBoxAdapter(
-            child: Container(
-              height: 1,
-              margin: const EdgeInsets.symmetric(vertical: 8),
-              color: theme.dividerColor,
+            // Posts Feed
+            SliverToBoxAdapter(
+              child: Container(
+                height: 1,
+                margin: const EdgeInsets.symmetric(
+                  vertical: AppConstants.smallPadding,
+                ),
+                color: theme.dividerColor,
+              ),
             ),
-          ),
 
-          BlocBuilder<PostBloc, PostState>(
-            builder: (context, state) {
-              if (state is PostsLoaded) {
-                return SliverList(
-                  delegate: SliverChildBuilderDelegate((context, index) {
-                    final post = state.posts[index];
-                    return _ModernPostCard(
-                      post: post,
-                      isAnimating: _animatingPostId == post.id,
-                      onDoubleTap: () => _handleDoubleTapLike(post.id),
-                      onLike: () =>
-                          context.read<PostBloc>().add(LikePostEvent(post.id)),
+            // Posts BlocBuilder
+            BlocBuilder<PostBloc, PostState>(
+              builder: (context, state) {
+                if (state is PostLoading || state is PostInitial) {
+                  return const SliverFillRemaining(
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+
+                if (state is PostError) {
+                  return SliverFillRemaining(
+                    child: EmptyState(
+                      icon: Icons.error_outline,
+                      title: 'Could Not Load Feed',
+                      message: state.message,
+                      actionLabel: 'Try Again',
+                      onAction: () =>
+                          context.read<PostBloc>().add(LoadPostsEvent()),
+                    ),
+                  );
+                }
+
+                if (state is PostsLoaded) {
+                  if (state.posts.isEmpty) {
+                    return const SliverFillRemaining(
+                      child: EmptyState(
+                        icon: Icons.explore_outlined,
+                        title: 'Nothing Here Yet',
+                        message: 'Be the first one to post!',
+                      ),
                     );
-                  }, childCount: state.posts.length),
+                  }
+
+                  return SliverList(
+                    delegate: SliverChildBuilderDelegate((context, index) {
+                      final post = state.posts[index];
+                      return PostCard(
+                        post: post,
+                        isAnimating: _animatingPostId == post.id,
+                        isDetailView: false,
+                        onDoubleTap: () => _handleDoubleTapLike(post.id),
+                        onLike: () => context.read<PostBloc>().add(
+                          LikePostEvent(post.id),
+                        ),
+                        onComment: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  PostDetailPage(postId: post.id),
+                            ),
+                          );
+                        },
+                        onShare: () {},
+                        onBookmark: () {},
+                        onMore: () {},
+                      );
+                    }, childCount: state.posts.length),
+                  );
+                }
+
+                return const SliverFillRemaining(
+                  child: Center(child: Text('An unknown error occurred.')),
                 );
-              }
-              return const SliverFillRemaining(
-                child: Center(child: CircularProgressIndicator()),
-              );
-            },
-          ),
-        ],
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
+// --- _StoryItem (Refactored) ---
 class _StoryItem extends StatelessWidget {
   final String name;
   final String imageUrl;
@@ -249,7 +412,9 @@ class _StoryItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppConstants.smallPadding / 1.33,
+      ), // 6
       child: Column(
         children: [
           Stack(
@@ -259,24 +424,26 @@ class _StoryItem extends StatelessWidget {
                 height: 70,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: hasNewStory
+                  // Show gradient only if it's a new story AND not your own
+                  gradient: hasNewStory && !isYourStory
                       ? const LinearGradient(
-                          colors: [Color(0xFFf093fb), Color(0xFFf5576c)],
+                          colors: AppConstants.pinkGradient,
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         )
                       : null,
-                  border: !hasNewStory
+                  // Show grey border if it's not a new story and not your own
+                  border: !hasNewStory && !isYourStory
                       ? Border.all(color: Colors.grey.shade800, width: 2)
                       : null,
                 ),
-                padding: const EdgeInsets.all(3),
+                padding: const EdgeInsets.all(3), // Specific border width
                 child: Container(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
                       color: Theme.of(context).scaffoldBackgroundColor,
-                      width: 3,
+                      width: 3, // Specific border width
                     ),
                     image: DecorationImage(
                       image: NetworkImage(imageUrl),
@@ -290,9 +457,9 @@ class _StoryItem extends StatelessWidget {
                   bottom: 0,
                   right: 0,
                   child: Container(
-                    padding: const EdgeInsets.all(2),
+                    padding: const EdgeInsets.all(2), // Specific padding
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6C5CE7),
+                      color: Theme.of(context).colorScheme.primary,
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: Theme.of(context).scaffoldBackgroundColor,
@@ -304,231 +471,27 @@ class _StoryItem extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppConstants.smallPadding / 2), // 4
           SizedBox(
             width: 70,
             child: Text(
-              name,
+              isYourStory ? 'Your Story' : name, // Use "Your Story"
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11,
-                color: hasNewStory ? Colors.white : Colors.grey.shade600,
-                fontWeight: hasNewStory ? FontWeight.w600 : FontWeight.normal,
+                color: (hasNewStory || isYourStory)
+                    ? Colors.white
+                    : Colors.grey.shade600,
+                fontWeight: (hasNewStory || isYourStory)
+                    ? FontWeight.w600
+                    : FontWeight.normal,
               ),
             ),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ModernPostCard extends StatelessWidget {
-  final dynamic post;
-  final bool isAnimating;
-  final VoidCallback onDoubleTap;
-  final VoidCallback onLike;
-
-  const _ModernPostCard({
-    required this.post,
-    required this.isAnimating,
-    required this.onDoubleTap,
-    required this.onLike,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // User Header
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF667eea), Color(0xFF764ba2)],
-                    ),
-                  ),
-                  child: Container(
-                    margin: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: theme.scaffoldBackgroundColor,
-                    ),
-                    child: Center(
-                      child: Text(
-                        post.username[0].toUpperCase(),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        post.username,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                        ),
-                      ),
-                      Text(
-                        _formatTimestamp(post.timestamp),
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.grey.shade600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.more_horiz),
-                  onPressed: () {},
-                ),
-              ],
-            ),
-          ),
-
-          // Post Image with Double Tap
-          if (post.imageUrl != null)
-            GestureDetector(
-              onDoubleTap: onDoubleTap,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Image.network(
-                    post.imageUrl!,
-                    width: double.infinity,
-                    height: 400,
-                    fit: BoxFit.cover,
-                  ),
-                  if (isAnimating)
-                    TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0.0, end: 1.0),
-                      duration: const Duration(milliseconds: 400),
-                      builder: (context, value, child) {
-                        return Transform.scale(
-                          scale: value * 1.5,
-                          child: Opacity(
-                            opacity: 1 - value,
-                            child: const Icon(
-                              Icons.favorite,
-                              size: 100,
-                              color: Colors.white,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                ],
-              ),
-            ),
-
-          // Action Buttons
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              children: [
-                _ActionButton(
-                  icon: post.isLiked ? Icons.favorite : Icons.favorite_border,
-                  color: post.isLiked ? const Color(0xFFFF6B6B) : null,
-                  onTap: onLike,
-                ),
-                const SizedBox(width: 16),
-                _ActionButton(icon: Icons.chat_bubble_outline, onTap: () {}),
-                const SizedBox(width: 16),
-                _ActionButton(icon: Icons.send_outlined, onTap: () {}),
-                const Spacer(),
-                _ActionButton(icon: Icons.bookmark_border, onTap: () {}),
-              ],
-            ),
-          ),
-
-          // Likes Count
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              '${post.likesCount} likes',
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-            ),
-          ),
-
-          // Caption
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: RichText(
-              text: TextSpan(
-                style: TextStyle(color: theme.textTheme.bodyLarge?.color),
-                children: [
-                  TextSpan(
-                    text: '${post.username} ',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  TextSpan(text: post.content),
-                ],
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-
-          // View Comments
-          if (post.commentsCount > 0)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                'View all ${post.commentsCount} comments',
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  String _formatTimestamp(DateTime timestamp) {
-    final now = DateTime.now();
-    final difference = now.difference(timestamp);
-
-    if (difference.inMinutes < 1) return 'Just now';
-    if (difference.inHours < 1) return '${difference.inMinutes}m ago';
-    if (difference.inHours < 24) return '${difference.inHours}h ago';
-    if (difference.inDays < 7) return '${difference.inDays}d ago';
-    return '${difference.inDays ~/ 7}w ago';
-  }
-}
-
-class _ActionButton extends StatelessWidget {
-  final IconData icon;
-  final Color? color;
-  final VoidCallback onTap;
-
-  const _ActionButton({required this.icon, this.color, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Icon(icon, size: 28, color: color),
     );
   }
 }

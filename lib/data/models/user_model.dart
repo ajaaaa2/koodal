@@ -1,3 +1,4 @@
+// lib/data/models/user_model.dart
 import 'package:equatable/equatable.dart';
 
 class UserModel extends Equatable {
@@ -5,11 +6,12 @@ class UserModel extends Equatable {
   final String name;
   final String username;
   final String? bio;
-  final String? avatarUrl;
+  final String? avatarUrl; // App uses avatarUrl
   final List<String> interests;
   final int postsCount;
   final int followersCount;
   final int followingCount;
+  final bool isFollowing;
 
   const UserModel({
     required this.id,
@@ -18,27 +20,51 @@ class UserModel extends Equatable {
     this.bio,
     this.avatarUrl,
     this.interests = const [],
-    this.postsCount = 0,
-    this.followersCount = 0,
-    this.followingCount = 0,
+    this.postsCount = 0, // Server doesn't send this, we'll use 0 for now
+    this.followersCount = 0, // Server doesn't send this
+    this.followingCount = 0, // Server doesn't send this
+    this.isFollowing = false, // We will control this on the client
   });
+
+  // --- ADD THIS FACTORY CONSTRUCTOR ---
+  factory UserModel.fromJson(Map<String, dynamic> json) {
+    // Helper to parse interests which are stored as JSON in your DB
+    List<String> parseInterests(dynamic interestsJson) {
+      if (interestsJson is List) {
+        return interestsJson.map((item) => item.toString()).toList();
+      }
+      return [];
+    }
+
+    return UserModel(
+      id: json['id'].toString(),
+      name: json['name'] ?? 'No Name',
+      // Your backend doesn't have 'username', so we'll use email or name
+      username: json['email'] ?? json['name'], 
+      bio: json['bio'],
+      avatarUrl: json['profilePic'], // Map 'profilePic' to 'avatarUrl'
+      interests: parseInterests(json['interests']),
+      // Note: Your backend /api/users/:id doesn't return post/follower counts.
+      // We will add this logic later. For now, we'll use defaults.
+    );
+  }
+  // --- END OF ADDITION ---
+
 
   @override
   List<Object?> get props => [
-    id,
-    name,
-    username,
-    bio,
-    avatarUrl,
-    interests,
-    postsCount,
-    followersCount,
-    followingCount,
-  ];
+        id,
+        name,
+        username,
+        bio,
+        avatarUrl,
+        interests,
+        postsCount,
+        followersCount,
+        followingCount,
+        isFollowing,
+      ];
 
-  // ** THIS IS THE CORRECT copyWith METHOD **
-  // Notice there are NO 'required' keywords here.
-  // All parameters are optional and nullable (e.g., String?, int?)
   UserModel copyWith({
     String? id,
     String? name,
@@ -49,6 +75,7 @@ class UserModel extends Equatable {
     int? postsCount,
     int? followersCount,
     int? followingCount,
+    bool? isFollowing,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -60,6 +87,7 @@ class UserModel extends Equatable {
       postsCount: postsCount ?? this.postsCount,
       followersCount: followersCount ?? this.followersCount,
       followingCount: followingCount ?? this.followingCount,
+      isFollowing: isFollowing ?? this.isFollowing,
     );
   }
 }

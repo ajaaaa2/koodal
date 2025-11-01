@@ -20,4 +20,25 @@ class EventModel {
     this.categories = const [],
     this.attendeesCount = 0,
   });
+  factory EventModel.fromJson(Map<String, dynamic> json) {
+    final user = json['User'] ?? {};
+    final participants = json['participants'] as List? ?? [];
+    final categoriesList =
+        (json['categories'] as List?)
+            ?.map((item) => item.toString())
+            .toList() ??
+        [];
+
+    return EventModel(
+      id: json['id'].toString(),
+      title: json['title'],
+      description: json['description'] ?? 'No description provided.',
+      dateTime: DateTime.parse(json['date']), // Backend uses 'date'
+      location: json['location'] ?? 'Not specified',
+      imageUrl: json['mediaUrl'], // Backend uses 'mediaUrl'
+      organizer: user['name'] ?? 'Unknown Organizer',
+      categories: categoriesList,
+      attendeesCount: participants.length,
+    );
+  }
 }

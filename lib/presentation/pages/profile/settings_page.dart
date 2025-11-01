@@ -1,9 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/presentation/bloc/auth/auth_bloc.dart';
 import 'package:flutter_application_1/presentation/bloc/auth/auth_event.dart';
+import 'package:flutter_application_1/presentation/pages/profile/edit_profile_page.dart';
+import 'package:flutter_application_1/presentation/pages/profile/language_settings_page.dart';
+import 'package:flutter_application_1/presentation/pages/profile/security_settings_page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_application_1/presentation/pages/profile/notification_preferences_page.dart';
+import 'package:flutter_application_1/presentation/pages/profile/blocked_accounts_page.dart';
+import 'package:flutter_application_1/presentation/pages/profile/download_data_page.dart';
+import 'package:flutter_application_1/presentation/pages/profile/widgets/info_page_template.dart';
+import 'package:flutter_application_1/presentation/pages/profile/delete_account_page.dart';
+import 'package:flutter_application_1/presentation/pages/profile/widgets/settings_widgets.dart';
+// --- ADD IMPORTS ---
+import 'package:flutter_application_1/presentation/pages/profile/privacy_settings_page.dart';
+import 'package:flutter_application_1/core/widgets/gradient_button.dart';
+import 'package:flutter_application_1/core/utils/constants.dart';
 
 class ModernSettingsPage extends StatefulWidget {
+  // ... (Code unchanged)
   const ModernSettingsPage({Key? key}) : super(key: key);
 
   @override
@@ -11,10 +25,12 @@ class ModernSettingsPage extends StatefulWidget {
 }
 
 class _ModernSettingsPageState extends State<ModernSettingsPage> {
+  // ... (State variables unchanged)
   bool _pushNotifications = true;
   bool _emailNotifications = false;
   bool _darkMode = true;
   bool _activityStatus = true;
+  
 
   @override
   Widget build(BuildContext context) {
@@ -23,6 +39,7 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
         slivers: [
           // Modern App Bar
           SliverAppBar(
+            // ... (SliverAppBar unchanged)
             expandedHeight: 120,
             pinned: true,
             backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -51,36 +68,51 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
           ),
 
           // Account Section
+          SliverToBoxAdapter(child: SectionHeader(title: 'Account')),
           SliverToBoxAdapter(
-            child: _SectionHeader(
-              icon: Icons.person_outline,
-              title: 'Account',
-              color: const Color(0xFF667eea),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: _SettingCard(
+            child: SettingCard(
               child: Column(
                 children: [
-                  _SettingTile(
+                  SettingTile(
                     icon: Icons.edit_outlined,
                     title: 'Edit Profile',
                     subtitle: 'Change your name, bio, and more',
-                    onTap: () {},
+                    onTap: () {
+                      // Navigator.push(
+                      //   context,
+                      //   MaterialPageRoute(
+                      //     builder: (context) => EditProfilePage(user: user),
+                      //   ),
+                      // );
+                    },
                   ),
                   const Divider(height: 1),
-                  _SettingTile(
+                  SettingTile(
                     icon: Icons.lock_outline,
                     title: 'Privacy',
                     subtitle: 'Control who can see your content',
-                    onTap: () {},
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const PrivacySettingsPage(),
+                        ),
+                      );
+                    },
                   ),
                   const Divider(height: 1),
-                  _SettingTile(
+                  SettingTile(
                     icon: Icons.security_outlined,
                     title: 'Security',
                     subtitle: 'Password, 2FA, and login activity',
-                    onTap: () {},
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const SecuritySettingsPage(),
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -88,18 +120,12 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
           ),
 
           // Notifications Section
+          SliverToBoxAdapter(child: SectionHeader(title: 'Notifications')),
           SliverToBoxAdapter(
-            child: _SectionHeader(
-              icon: Icons.notifications_outlined,
-              title: 'Notifications',
-              color: const Color(0xFFFF6B6B),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: _SettingCard(
+            child: SettingCard(
               child: Column(
                 children: [
-                  _SwitchTile(
+                  SwitchTile(
                     icon: Icons.notifications_active_outlined,
                     title: 'Push Notifications',
                     subtitle: 'Receive notifications on this device',
@@ -108,7 +134,7 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
                         setState(() => _pushNotifications = val),
                   ),
                   const Divider(height: 1),
-                  _SwitchTile(
+                  SwitchTile(
                     icon: Icons.email_outlined,
                     title: 'Email Notifications',
                     subtitle: 'Receive updates via email',
@@ -117,11 +143,19 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
                         setState(() => _emailNotifications = val),
                   ),
                   const Divider(height: 1),
-                  _SettingTile(
+                  SettingTile(
                     icon: Icons.tune,
                     title: 'Notification Preferences',
                     subtitle: 'Customize what you want to be notified about',
-                    onTap: () {},
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              const NotificationPreferencesPage(),
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -129,18 +163,12 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
           ),
 
           // Appearance Section
+          SliverToBoxAdapter(child: SectionHeader(title: 'Appearance')),
           SliverToBoxAdapter(
-            child: _SectionHeader(
-              icon: Icons.palette_outlined,
-              title: 'Appearance',
-              color: const Color(0xFF4ECDC4),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: _SettingCard(
+            child: SettingCard(
               child: Column(
                 children: [
-                  _SwitchTile(
+                  SwitchTile(
                     icon: Icons.dark_mode_outlined,
                     title: 'Dark Mode',
                     subtitle: 'Use dark theme',
@@ -148,11 +176,18 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
                     onChanged: (val) => setState(() => _darkMode = val),
                   ),
                   const Divider(height: 1),
-                  _SettingTile(
+                  SettingTile(
                     icon: Icons.language,
                     title: 'Language',
                     subtitle: 'English (US)',
-                    onTap: () {},
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const LanguageSettingsPage(),
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -160,18 +195,12 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
           ),
 
           // Privacy & Activity Section
+          SliverToBoxAdapter(child: SectionHeader(title: 'Privacy & Activity')),
           SliverToBoxAdapter(
-            child: _SectionHeader(
-              icon: Icons.shield_outlined,
-              title: 'Privacy & Activity',
-              color: const Color(0xFFf093fb),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: _SettingCard(
+            child: SettingCard(
               child: Column(
                 children: [
-                  _SwitchTile(
+                  SwitchTile(
                     icon: Icons.online_prediction,
                     title: 'Activity Status',
                     subtitle: 'Show when you\'re active',
@@ -179,18 +208,32 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
                     onChanged: (val) => setState(() => _activityStatus = val),
                   ),
                   const Divider(height: 1),
-                  _SettingTile(
+                  SettingTile(
                     icon: Icons.block_outlined,
                     title: 'Blocked Accounts',
                     subtitle: 'Manage blocked users',
-                    onTap: () {},
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const BlockedAccountsPage(),
+                        ),
+                      );
+                    },
                   ),
                   const Divider(height: 1),
-                  _SettingTile(
+                  SettingTile(
                     icon: Icons.download_outlined,
                     title: 'Download Your Data',
                     subtitle: 'Get a copy of your information',
-                    onTap: () {},
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const DownloadDataPage(),
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -198,36 +241,62 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
           ),
 
           // Support Section
+          SliverToBoxAdapter(child: SectionHeader(title: 'Support')),
           SliverToBoxAdapter(
-            child: _SectionHeader(
-              icon: Icons.help_outline,
-              title: 'Support',
-              color: const Color(0xFF667eea),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: _SettingCard(
+            child: SettingCard(
               child: Column(
                 children: [
-                  _SettingTile(
+                  SettingTile(
                     icon: Icons.help_outline,
                     title: 'Help Center',
                     subtitle: 'Get help with Companio',
-                    onTap: () {},
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const InfoPageTemplate(
+                            title: 'Help Center',
+                            content:
+                                'Lorem ipsum dolor sit amet...', // Mock text
+                          ),
+                        ),
+                      );
+                    },
                   ),
                   const Divider(height: 1),
-                  _SettingTile(
+                  SettingTile(
                     icon: Icons.description_outlined,
                     title: 'Terms of Service',
                     subtitle: 'Read our terms and conditions',
-                    onTap: () {},
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const InfoPageTemplate(
+                            title: 'Terms of Service',
+                            content:
+                                '1. You agree to these terms... \n\n2. ...', // Mock text
+                          ),
+                        ),
+                      );
+                    },
                   ),
                   const Divider(height: 1),
-                  _SettingTile(
+                  SettingTile(
                     icon: Icons.policy_outlined,
                     title: 'Privacy Policy',
                     subtitle: 'How we handle your data',
-                    onTap: () {},
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const InfoPageTemplate(
+                            title: 'Privacy Policy',
+                            content: 'Your data is your data...', // Mock text
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -235,31 +304,32 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
           ),
 
           // Danger Zone
+          SliverToBoxAdapter(child: SectionHeader(title: 'Danger Zone')),
           SliverToBoxAdapter(
-            child: _SectionHeader(
-              icon: Icons.warning_outlined,
-              title: 'Danger Zone',
-              color: const Color(0xFFFF6B6B),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: _SettingCard(
+            child: SettingCard(
               child: Column(
                 children: [
-                  _SettingTile(
+                  SettingTile(
                     icon: Icons.logout,
                     title: 'Log Out',
                     subtitle: 'Sign out of your account',
-                    titleColor: const Color(0xFFFF6B6B),
+                    // titleColor: const Color(0xFFFF6B6B), // Removed as per previous step
                     onTap: () => _showLogoutDialog(),
                   ),
                   const Divider(height: 1),
-                  _SettingTile(
+                  SettingTile(
                     icon: Icons.delete_outline,
                     title: 'Delete Account',
                     subtitle: 'Permanently delete your account',
-                    titleColor: const Color(0xFFFF6B6B),
-                    onTap: () => _showDeleteDialog(),
+                    // titleColor: const Color(0xFFFF6B6B), // Removed as per previous step
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const DeleteAccountPage(),
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -268,12 +338,13 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
 
           // App Info
           SliverToBoxAdapter(
+            // ... (App info unchanged)
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(
                 children: [
                   Text(
-                    'Companio',
+                    'Koodal',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -312,31 +383,29 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
             onPressed: () => Navigator.pop(context),
             child: const Text('Cancel'),
           ),
-          Container(
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFFF6B6B), Color(0xFFFF8E53)],
-              ),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: ElevatedButton(
+          // --- USE GRADIENTBUTTON ---
+          // Here we must size it, as it's in an_Alert_Dialog
+          SizedBox(
+            width: 100, // Give it a specific width
+            child: GradientButton(
               onPressed: () {
                 Navigator.pop(context);
                 context.read<AuthBloc>().add(LogoutEvent());
               },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.transparent,
-                shadowColor: Colors.transparent,
-              ),
+              gradientColors: const [Color(0xFFFF6B6B), Color(0xFFFF8E53)],
+              height: 44,
+              borderRadius: 12,
               child: const Text('Log Out'),
             ),
           ),
+          // --- END OF REPLACEMENT ---
         ],
       ),
     );
   }
 
   void _showDeleteDialog() {
+    // This function isn't used anymore, but we'll update it anyway
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -351,172 +420,24 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
             onPressed: () => Navigator.pop(context),
             child: const Text('Cancel'),
           ),
-          Container(
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFFF6B6B), Color(0xFFFF8E53)],
-              ),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: ElevatedButton(
+          // --- USE GRADIENTBUTTON ---
+          SizedBox(
+            width: 100,
+            child: GradientButton(
               onPressed: () {
                 Navigator.pop(context);
                 // Handle deletion
               },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.transparent,
-                shadowColor: Colors.transparent,
-              ),
+              gradientColors: const [Color(0xFFFF6B6B), Color(0xFFFF8E53)],
+              height: 44,
+              borderRadius: 12,
               child: const Text('Delete'),
             ),
           ),
+          // --- END OF REPLACEMENT ---
         ],
       ),
     );
   }
 }
-
-class _SectionHeader extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final Color color;
-
-  const _SectionHeader({
-    required this.icon,
-    required this.title,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: color, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.3,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SettingCard extends StatelessWidget {
-  final Widget child;
-
-  const _SettingCard({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E1E1E),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: child,
-    );
-  }
-}
-
-class _SettingTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Color? titleColor;
-  final VoidCallback onTap;
-
-  const _SettingTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    this.titleColor,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: const Color(0xFF121212),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Icon(icon, size: 22),
-      ),
-      title: Text(
-        title,
-        style: TextStyle(
-          fontWeight: FontWeight.w600,
-          fontSize: 15,
-          color: titleColor,
-        ),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-      ),
-      trailing: Icon(Icons.chevron_right, color: Colors.grey.shade600),
-      onTap: onTap,
-    );
-  }
-}
-
-class _SwitchTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  const _SwitchTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: const Color(0xFF121212),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Icon(icon, size: 22),
-      ),
-      title: Text(
-        title,
-        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-      ),
-      trailing: Switch(
-        value: value,
-        onChanged: onChanged,
-        activeColor: const Color(0xFF667eea),
-      ),
-    );
-  }
-}
+// --- All private widgets were removed in the previous step ---

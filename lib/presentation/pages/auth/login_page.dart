@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/presentation/pages/auth/interests_page.dart';
+import 'package:flutter_application_1/presentation/pages/auth/profile_setup_page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:flutter_application_1/presentation/bloc/auth/auth_bloc.dart';
 import 'package:flutter_application_1/presentation/bloc/auth/auth_event.dart';
 import 'package:flutter_application_1/presentation/bloc/auth/auth_state.dart';
-
 import 'package:flutter_application_1/presentation/bloc/profile/profile_bloc.dart';
 import 'package:flutter_application_1/presentation/bloc/profile/profile_event.dart';
+import 'package:flutter_application_1/core/widgets/gradient_button.dart';
+import 'package:flutter_application_1/core/utils/constants.dart';
+// --- 1. IMPORT THE NEW WIDGET ---
+import 'package:flutter_application_1/core/widgets/modern_text_field.dart';
 
 class ModernLoginPage extends StatefulWidget {
+  // ... (StatefulWidget is unchanged)
   const ModernLoginPage({Key? key}) : super(key: key);
 
   @override
@@ -18,11 +22,11 @@ class ModernLoginPage extends StatefulWidget {
 
 class _ModernLoginPageState extends State<ModernLoginPage>
     with TickerProviderStateMixin {
+  // ... (State variables and methods are unchanged)
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _isLogin = true;
-
   late AnimationController _fadeController;
   late Animation<double> _fadeAnimation;
 
@@ -31,7 +35,7 @@ class _ModernLoginPageState extends State<ModernLoginPage>
     super.initState();
     _fadeController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 800),
+      duration: AppConstants.mediumDuration,
     );
     _fadeAnimation = CurvedAnimation(
       parent: _fadeController,
@@ -52,12 +56,10 @@ class _ModernLoginPageState extends State<ModernLoginPage>
     setState(() => _isLogin = !_isLogin);
   }
 
-  /// 🚀 **NEW: Handles validation and dispatches BLoC events**
   void _authenticate() {
-    // Basic validation
+    // ... (authenticate method is unchanged)
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
-
     if (email.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -67,8 +69,6 @@ class _ModernLoginPageState extends State<ModernLoginPage>
       );
       return;
     }
-
-    // Add the event to the Bloc based on the current mode
     final authBloc = context.read<AuthBloc>();
     if (_isLogin) {
       authBloc.add(LoginEvent(email: email, password: password));
@@ -79,31 +79,33 @@ class _ModernLoginPageState extends State<ModernLoginPage>
 
   @override
   Widget build(BuildContext context) {
-    /// 🚀 **UPDATED: Listens for BLoC states to handle navigation or errors**
     return BlocListener<AuthBloc, AuthState>(
       listener: (context, state) {
+        // --- THIS IS THE FIXED LISTENER LOGIC ---
         if (state is AuthError) {
-          // Show error message from the BLoC state
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(state.error), backgroundColor: Colors.red),
           );
         } else if (state is AuthAuthenticated) {
-          // ** 2. LOAD PROFILE ON SUCCESS **
-          // Use the userId from the state to load the correct profile
-          context.read<ProfileBloc>().add(LoadProfileEvent(state.userId));
-
-          // Navigate to interests page ON SUCCESS
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const ModernInterestsPage(),
-            ),
-          );
+          if (_isLogin) {
+            // This was a LOGIN. Just pop this screen.
+            // main.dart will handle showing the MainNavigation.
+            Navigator.of(context).popUntil((route) => route.isFirst);
+          } else {
+            // This was a NEW SIGN UP.
+            // main.dart has already switched to MainNavigation.
+            // We now PUSH the ProfileSetupPage ON TOP of MainNavigation.
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const ProfileSetupPage()),
+            );
+          }
         }
+        // --- END OF FIX ---
       },
       child: Scaffold(
-        // ... (The rest of your build method is identical)
         body: Container(
+          // ... (Container, SafeArea, FadeTransition, SingleChildScrollView... unchanged)
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
@@ -115,25 +117,28 @@ class _ModernLoginPageState extends State<ModernLoginPage>
             child: FadeTransition(
               opacity: _fadeAnimation,
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(AppConstants.largePadding),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // ... (Logo and Title are unchanged)
                     const SizedBox(height: 40),
-
-                    // Logo
                     Center(
                       child: Container(
                         width: 100,
                         height: 100,
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
-                            colors: [Color(0xFF667eea), Color(0xFF764ba2)],
+                            colors: AppConstants.purpleGradient,
                           ),
-                          borderRadius: BorderRadius.circular(28),
+                          borderRadius: BorderRadius.circular(
+                            AppConstants.buttonRadius * 2.33,
+                          ), // 28
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF667eea).withOpacity(0.5),
+                              color: AppConstants.purpleGradient[0].withOpacity(
+                                0.5,
+                              ),
                               blurRadius: 30,
                               spreadRadius: 5,
                             ),
@@ -146,13 +151,11 @@ class _ModernLoginPageState extends State<ModernLoginPage>
                         ),
                       ),
                     ),
-                    const SizedBox(height: 24),
-
-                    // App Name
+                    const SizedBox(height: AppConstants.largePadding),
                     Center(
                       child: ShaderMask(
                         shaderCallback: (bounds) => const LinearGradient(
-                          colors: [Color(0xFF667eea), Color(0xFF764ba2)],
+                          colors: AppConstants.purpleGradient,
                         ).createShader(bounds),
                         child: const Text(
                           'Koodal',
@@ -166,8 +169,6 @@ class _ModernLoginPageState extends State<ModernLoginPage>
                       ),
                     ),
                     const SizedBox(height: 50),
-
-                    // Welcome Text
                     Text(
                       _isLogin ? 'Welcome Back!' : 'Create Account',
                       style: const TextStyle(
@@ -177,7 +178,7 @@ class _ModernLoginPageState extends State<ModernLoginPage>
                         letterSpacing: -0.5,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppConstants.smallPadding),
                     Text(
                       _isLogin
                           ? 'Sign in to continue your journey'
@@ -189,17 +190,17 @@ class _ModernLoginPageState extends State<ModernLoginPage>
                     ),
                     const SizedBox(height: 40),
 
-                    // Email Field
-                    _ModernTextField(
+                    // --- 2. USE THE NEW WIDGET ---
+                    ModernTextField(
                       controller: _emailController,
                       hintText: 'Email address',
                       icon: Icons.email_outlined,
                       keyboardType: TextInputType.emailAddress,
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppConstants.defaultPadding),
 
-                    // Password Field
-                    _ModernTextField(
+                    // --- 3. USE THE NEW WIDGET ---
+                    ModernTextField(
                       controller: _passwordController,
                       hintText: 'Password',
                       icon: Icons.lock_outline,
@@ -217,18 +218,16 @@ class _ModernLoginPageState extends State<ModernLoginPage>
                       ),
                     ),
 
-                    // Forgot Password
+                    // ... (Rest of the file is unchanged)
                     if (_isLogin) ...[
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppConstants.defaultPadding),
                       Align(
                         alignment: Alignment.centerRight,
                         child: TextButton(
-                          onPressed: () {
-                            // You could create a "ForgotPasswordEvent" for this
-                          },
+                          onPressed: () {},
                           child: ShaderMask(
                             shaderCallback: (bounds) => const LinearGradient(
-                              colors: [Color(0xFF667eea), Color(0xFF764ba2)],
+                              colors: AppConstants.purpleGradient,
                             ).createShader(bounds),
                             child: const Text(
                               'Forgot Password?',
@@ -241,67 +240,20 @@ class _ModernLoginPageState extends State<ModernLoginPage>
                         ),
                       ),
                     ],
-
                     const SizedBox(height: 32),
-
-                    // Login/Signup Button
-                    SizedBox(
-                      width: double.infinity,
-                      height: 56,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF667eea), Color(0xFF764ba2)],
-                          ),
-                          borderRadius: BorderRadius.circular(28),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF667eea).withOpacity(0.5),
-                              blurRadius: 20,
-                              spreadRadius: 2,
-                            ),
-                          ],
-                        ),
-
-                        /// 🚀 **NEW: Shows loading spinner when BLoC is busy**
-                        child: BlocBuilder<AuthBloc, AuthState>(
-                          builder: (context, state) {
-                            if (state is AuthLoading) {
-                              // Show loading indicator
-                              return const Center(
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 3,
-                                ),
-                              );
-                            }
-                            // Show the button
-                            return ElevatedButton(
-                              onPressed:
-                                  _authenticate, // Calls our new function
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.transparent,
-                                shadowColor: Colors.transparent,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(28),
-                                ),
-                              ),
-                              child: Text(
-                                _isLogin ? 'Sign In' : 'Create Account',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
+                    BlocBuilder<AuthBloc, AuthState>(
+                      builder: (context, state) {
+                        return GradientButton(
+                          onPressed: (state is AuthLoading)
+                              ? null
+                              : _authenticate,
+                          isLoading: state is AuthLoading,
+                          gradientColors: AppConstants.purpleGradient,
+                          child: Text(_isLogin ? 'Sign In' : 'Create Account'),
+                        );
+                      },
                     ),
                     const SizedBox(height: 32),
-
-                    // Divider
                     Row(
                       children: [
                         Expanded(
@@ -311,7 +263,9 @@ class _ModernLoginPageState extends State<ModernLoginPage>
                           ),
                         ),
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppConstants.defaultPadding,
+                          ),
                           child: Text(
                             'or continue with',
                             style: TextStyle(
@@ -329,34 +283,26 @@ class _ModernLoginPageState extends State<ModernLoginPage>
                       ],
                     ),
                     const SizedBox(height: 32),
-
-                    // Social Login Buttons
                     Row(
                       children: [
                         Expanded(
                           child: _SocialButton(
                             icon: Icons.g_mobiledata,
                             label: 'Google',
-                            onTap: () {
-                              // You could add a "GoogleLoginEvent" here
-                            },
+                            onTap: () {},
                           ),
                         ),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: AppConstants.defaultPadding),
                         Expanded(
                           child: _SocialButton(
                             icon: Icons.apple,
                             label: 'Apple',
-                            onTap: () {
-                              // You could add an "AppleLoginEvent" here
-                            },
+                            onTap: () {},
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 40),
-
-                    // Toggle Login/Signup
                     Center(
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -374,7 +320,7 @@ class _ModernLoginPageState extends State<ModernLoginPage>
                             onTap: _toggleMode,
                             child: ShaderMask(
                               shaderCallback: (bounds) => const LinearGradient(
-                                colors: [Color(0xFF667eea), Color(0xFF764ba2)],
+                                colors: AppConstants.purpleGradient,
                               ).createShader(bounds),
                               child: Text(
                                 _isLogin ? 'Sign Up' : 'Sign In',
@@ -389,7 +335,7 @@ class _ModernLoginPageState extends State<ModernLoginPage>
                         ],
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppConstants.largePadding),
                   ],
                 ),
               ),
@@ -401,57 +347,9 @@ class _ModernLoginPageState extends State<ModernLoginPage>
   }
 }
 
-// --- Helper Widgets (No Changes) ---
-// ... (_ModernTextField and _SocialButton)
+// --- 4. _ModernTextField WIDGET WAS DELETED ---
 
-// --- Helper Widgets (No Changes) ---
-
-class _ModernTextField extends StatelessWidget {
-  final TextEditingController controller;
-  final String hintText;
-  final IconData icon;
-  final bool obscureText;
-  final Widget? suffixIcon;
-  final TextInputType? keyboardType;
-
-  const _ModernTextField({
-    required this.controller,
-    required this.hintText,
-    required this.icon,
-    this.obscureText = false,
-    this.suffixIcon,
-    this.keyboardType,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E1E1E),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade800, width: 1),
-      ),
-      child: TextField(
-        controller: controller,
-        obscureText: obscureText,
-        keyboardType: keyboardType,
-        style: const TextStyle(color: Colors.white, fontSize: 15),
-        decoration: InputDecoration(
-          hintText: hintText,
-          hintStyle: TextStyle(color: Colors.grey.shade600, fontSize: 15),
-          prefixIcon: Icon(icon, color: Colors.grey.shade600, size: 22),
-          suffixIcon: suffixIcon,
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 18,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
+// ... (SocialButton is unchanged)
 class _SocialButton extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -471,14 +369,14 @@ class _SocialButton extends StatelessWidget {
         height: 56,
         decoration: BoxDecoration(
           color: const Color(0xFF1E1E1E),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppConstants.cardRadius),
           border: Border.all(color: Colors.grey.shade800, width: 1),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(icon, color: Colors.white, size: 28),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppConstants.smallPadding),
             Text(
               label,
               style: const TextStyle(

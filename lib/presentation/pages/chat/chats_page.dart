@@ -1,11 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/presentation/pages/chat/chat_detail_page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+import 'package:flutter_application_1/core/widgets/empty_state.dart';
+import 'package:flutter_application_1/core/utils/formatters.dart';
+import 'package:flutter_application_1/presentation/pages/chat/new_chat_page.dart';
+
+// --- 1. ADD NEW IMPORTS ---
+import 'package:flutter_application_1/core/widgets/gradient_fab.dart';
+import 'package:flutter_application_1/core/utils/constants.dart';
+// --- END IMPORTS ---
+
 import '../../bloc/chat/chat_bloc.dart';
 import '../../bloc/chat/chat_event.dart';
 import '../../bloc/chat/chat_state.dart';
 
 class ModernChatsPage extends StatefulWidget {
+  // ... (StatefulWidget is unchanged)
   const ModernChatsPage({Key? key}) : super(key: key);
 
   @override
@@ -14,6 +25,7 @@ class ModernChatsPage extends StatefulWidget {
 
 class _ModernChatsPageState extends State<ModernChatsPage>
     with SingleTickerProviderStateMixin {
+  // ... (initState is unchanged)
   late TabController _tabController;
   final TextEditingController _searchController = TextEditingController();
 
@@ -31,6 +43,7 @@ class _ModernChatsPageState extends State<ModernChatsPage>
         slivers: [
           // Modern App Bar
           SliverAppBar(
+            // ... (AppBar is unchanged)
             floating: true,
             backgroundColor: Theme.of(context).scaffoldBackgroundColor,
             elevation: 0,
@@ -62,6 +75,7 @@ class _ModernChatsPageState extends State<ModernChatsPage>
           // Search Bar
           SliverToBoxAdapter(
             child: Padding(
+              // ... (Search Bar is unchanged)
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Container(
                 height: 50,
@@ -92,6 +106,7 @@ class _ModernChatsPageState extends State<ModernChatsPage>
           // Online Users / Stories
           SliverToBoxAdapter(
             child: Column(
+              // ... (Online Users section is unchanged)
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
@@ -133,6 +148,7 @@ class _ModernChatsPageState extends State<ModernChatsPage>
 
           // Tabs
           SliverPersistentHeader(
+            // ... (Tabs section is unchanged)
             pinned: true,
             delegate: _StickyTabBarDelegate(
               TabBar(
@@ -154,16 +170,40 @@ class _ModernChatsPageState extends State<ModernChatsPage>
             ),
           ),
 
-          // Chat List
+          // --- UPDATED BLOCBUILDER ---
           BlocBuilder<ChatBloc, ChatState>(
             builder: (context, state) {
-              if (state is ChatLoading) {
+              // ... (BlocBuilder is unchanged)
+              if (state is ChatLoading || state is ChatInitial) {
                 return const SliverFillRemaining(
                   child: Center(child: CircularProgressIndicator()),
                 );
               }
 
+              if (state is ChatError) {
+                return SliverFillRemaining(
+                  child: EmptyState(
+                    icon: Icons.error_outline,
+                    title: 'Could Not Load Chats',
+                    message: state.message,
+                    actionLabel: 'Try Again',
+                    onAction: () =>
+                        context.read<ChatBloc>().add(LoadChatsEvent()),
+                  ),
+                );
+              }
+
               if (state is ChatsLoaded) {
+                if (state.chats.isEmpty) {
+                  return const SliverFillRemaining(
+                    child: EmptyState(
+                      icon: Icons.chat_bubble_outline,
+                      title: 'No Chats Yet',
+                      message: 'Start a new conversation to see it here.',
+                    ),
+                  );
+                }
+
                 return SliverList(
                   delegate: SliverChildBuilderDelegate((context, index) {
                     final chat = state.chats[index];
@@ -172,38 +212,31 @@ class _ModernChatsPageState extends State<ModernChatsPage>
                 );
               }
 
+              // Fallback
               return const SliverFillRemaining(
-                child: Center(child: Text('No chats')),
+                child: Center(child: Text('An unknown error occurred.')),
               );
             },
           ),
         ],
       ),
-      floatingActionButton: Container(
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF667eea), Color(0xFF764ba2)],
-          ),
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF667eea).withOpacity(0.4),
-              blurRadius: 12,
-              spreadRadius: 2,
+
+      // --- 2. USE THE NEW GradientFab WIDGET ---
+      floatingActionButton: GradientFab(
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              fullscreenDialog: true,
+              builder: (context) => const NewChatPage(),
             ),
-          ],
-        ),
-        child: FloatingActionButton.extended(
-          onPressed: () {},
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          icon: const Icon(Icons.chat_bubble),
-          label: const Text(
-            'New Chat',
-            style: TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ),
+          );
+        },
+        icon: Icons.chat_bubble,
+        label: 'New Chat',
+        gradientColors: AppConstants.purpleGradient, // Use from constants
       ),
+      // --- END OF REPLACEMENT ---
     );
   }
 
@@ -216,6 +249,7 @@ class _ModernChatsPageState extends State<ModernChatsPage>
 }
 
 class _OnlineUserItem extends StatelessWidget {
+  // ... (Widget is unchanged)
   final int index;
   const _OnlineUserItem({required this.index});
 
@@ -289,6 +323,7 @@ class _OnlineUserItem extends StatelessWidget {
 }
 
 class _ModernChatTile extends StatelessWidget {
+  // ... (Widget is unchanged)
   final dynamic chat;
   const _ModernChatTile({required this.chat});
 
@@ -376,7 +411,8 @@ class _ModernChatTile extends StatelessWidget {
             ),
             if (chat.timestamp != null)
               Text(
-                _formatTimestamp(chat.timestamp!),
+                // --- USE NEW FORMATTER ---
+                Formatters.formatChatTimestamp(chat.timestamp!),
                 style: TextStyle(
                   color: chat.unreadCount > 0
                       ? const Color(0xFF6C5CE7)
@@ -453,23 +489,11 @@ class _ModernChatTile extends StatelessWidget {
     );
   }
 
-  String _formatTimestamp(DateTime timestamp) {
-    final now = DateTime.now();
-    final difference = now.difference(timestamp);
-
-    if (difference.inMinutes < 1) return 'Now';
-    if (difference.inHours < 1) return '${difference.inMinutes}m';
-    if (difference.inHours < 24) return '${difference.inHours}h';
-    if (difference.inDays == 1) return 'Yesterday';
-    if (difference.inDays < 7) {
-      final days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-      return days[timestamp.weekday - 1];
-    }
-    return '${timestamp.day}/${timestamp.month}';
-  }
+  // --- _formatTimestamp function was DELETED from here ---
 }
 
 class _StickyTabBarDelegate extends SliverPersistentHeaderDelegate {
+  // ... (Widget is unchanged)
   final TabBar tabBar;
 
   _StickyTabBarDelegate(this.tabBar);

@@ -1,90 +1,237 @@
+// lib/presentation/bloc/chat/chat_bloc.dart
+import 'dart:async'; // <-- ADD
+import 'dart:convert'; // <-- ADD
+import 'package:flutter_application_1/core/services/auth_storage.dart'; // <-- ADD
+import 'package:flutter_application_1/core/utils/constants.dart'; // <-- ADD
 import 'package:flutter_application_1/data/models/chat_model.dart';
 import 'package:flutter_application_1/data/models/message_model.dart';
 import 'package:flutter_application_1/presentation/bloc/chat/chat_event.dart';
-import 'package:flutter_application_1/presentation/bloc/chat/chat_state.dart'
-    show
-        ChatState,
-        ChatInitial,
-        ChatLoading,
-        ChatsLoaded,
-        ChatError,
-        MessagesLoaded;
+import 'package:flutter_application_1/presentation/bloc/chat/chat_state.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:http/http.dart' as http; // <-- ADD
+import 'package:socket_io_client/socket_io_client.dart' as io; // <-- ADD
 
 class ChatBloc extends Bloc<ChatEvent, ChatState> {
+  // --- ADD HTTP AND AUTH ---
+  final http.Client _httpClient = http.Client();
+  final AuthStorage _authStorage = AuthStorage();
+  String? _currentUserId;
+
+  // --- ADD SOCKET.IO ---
+  io.Socket? _socket;
+  StreamSubscription? _messageSubscription;
+
   ChatBloc() : super(ChatInitial()) {
     on<LoadChatsEvent>(_onLoadChats);
     on<LoadMessagesEvent>(_onLoadMessages);
     on<SendMessageEvent>(_onSendMessage);
+    // --- ADD NEW INTERNAL EVENTS FOR SOCKET ---
+    on<_ReceiveMessageEvent>(_onReceiveMessage);
+    on<_SocketConnectEvent>(_onSocketConnect);
+
+    // Trigger socket connection
+    add(_SocketConnectEvent());
   }
 
+  // --- NEW: INITIALIZE SOCKET CONNECTION ---
+  Future<void> _onSocketConnect(
+      _SocketConnectEvent event, Emitter<ChatState> emit) async {
+    _currentUserId = await _authStorage.getUserId();
+    if (_currentUserId == null) return; // Not logged in
+
+    // Disconnect previous socket if exists
+    _socket?.dispose();
+    _messageSubscription?.cancel();
+
+    // Create new socket connection
+    _socket = io.io(
+        AppConstants.baseUrl.replaceAll('/api', ''), // Connect to base URL
+        io.OptionBuilder()
+            .setTransports(['websocket']) // Use WebSocket
+            .disableAutoConnect()
+            .build());
+
+    // Listen for new messages
+    _socket!.on('receiveMessage', (data) {
+      if (data != null) {
+        add(_ReceiveMessageEvent(data));
+      }
+    });
+
+    _socket!.onConnect((_) {
+      print('Socket connected');
+      // Tell server we are online
+      _socket!.emit('userOnline', _currentUserId);
+    });
+
+    _socket!.onDisconnect((_) => print('Socket disconnected'));
+    _socket!.onError((data) => print('Socket error: $data'));
+
+    _socket!.connect();
+  }
+
+  // --- REPLACE _onLoadChats ---
   Future<void> _onLoadChats(
     LoadChatsEvent event,
     Emitter<ChatState> emit,
   ) async {
     emit(ChatLoading());
     try {
-      // Simulate API call
-      await Future.delayed(const Duration(milliseconds: 500));
-      final chats = [
-        ChatModel(
-          id: '1',
-          name: 'Alex Johnson',
-          lastMessage: 'Hey, did you see the new update',
-          timestamp: DateTime.now().subtract(const Duration(hours: 1)),
-          isOnline: true,
-          unreadCount: 2,
-          // ** FIX: Add the required parameter **
-          avatarUrl: 'https://picsum.photos/seed/alex/200/200',
-        ),
-        ChatModel(
-          id: '2',
-          name: 'Sarah Lee',
-          lastMessage: 'I\'ll be there around 7 PM. Looking',
-          timestamp: DateTime.now().subtract(const Duration(days: 1)),
-          isOnline: false,
-          isMuted: true,
-          // ** FIX: Add the required parameter **
-          avatarUrl: 'https://picsum.photos/seed/sarah/200/200',
-        ),
-      ];
-      emit(ChatsLoaded(chats));
+      final token = await _authStorage.getToken();
+      if (token == null) return emit(ChatError('Not authenticated'));
+
+      final response = await _httpClient.get(
+        Uri.parse('${AppConstants.baseUrl}/chat/conversations'),
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        final chats =
+            data.map((json) => ChatModel.fromJson(json)).toList();
+        emit(ChatsLoaded(chats));
+      } else {
+        emit(ChatError(
+            jsonDecode(response.body)['message'] ?? 'Failed to load chats'));
+      }
     } catch (e) {
       emit(ChatError(e.toString()));
     }
   }
 
+  // --- REPLACE _onLoadMessages ---
   Future<void> _onLoadMessages(
     LoadMessagesEvent event,
     Emitter<ChatState> emit,
   ) async {
     emit(ChatLoading());
     try {
-      await Future.delayed(const Duration(milliseconds: 500));
-      final messages = [
-        MessageModel(
-          id: '1',
-          senderId: 'other',
-          content: 'Hey Danny, how\'s your project coming along?',
-          timestamp: DateTime.now().subtract(const Duration(hours: 2)),
-        ),
-        MessageModel(
-          id: '2',
-          senderId: 'me',
-          content: 'It\'s going great! Just finished the core feature.',
-          timestamp: DateTime.now().subtract(const Duration(hours: 1)),
-        ),
-      ];
-      emit(MessagesLoaded(messages));
+      final token = await _authStorage.getToken();
+      final userId = await _authStorage.getUserId();
+      if (token == null || userId == null) {
+        return emit(ChatError('Not authenticated'));
+      }
+      _currentUserId = userId; // Ensure current user ID is set
+
+      final response = await _httpClient.get(
+        Uri.parse('${AppConstants.baseUrl}/chat/${event.chatId}'),
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        final messages = data
+            .map((json) => MessageModel.fromJson(json, _currentUserId!))
+            .toList();
+        
+        // --- JOIN THE SOCKET ROOM ---
+        _socket?.emit('joinRoom', {
+          'senderId': _currentUserId,
+          'receiverId': event.chatId,
+        });
+        
+        emit(MessagesLoaded(messages));
+      } else {
+        emit(ChatError(
+            jsonDecode(response.body)['message'] ?? 'Failed to load messages'));
+      }
     } catch (e) {
       emit(ChatError(e.toString()));
     }
   }
 
+  // --- REPLACE _onSendMessage ---
   Future<void> _onSendMessage(
     SendMessageEvent event,
     Emitter<ChatState> emit,
   ) async {
-    // Handle sending message
+    if (_socket == null || _currentUserId == null) {
+      // Socket not ready, handle error
+      return;
+    }
+
+    final currentState = state;
+    if (currentState is MessagesLoaded) {
+      // Create optimistic message
+      final optimisticMessage = MessageModel(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        senderId: 'me', // 'me' is our local ID
+        content: event.content,
+        timestamp: DateTime.now(),
+        isSent: false, // Mark as not sent yet
+      );
+
+      // Emit optimistic state
+      final updatedMessages = List<MessageModel>.from(currentState.messages)
+        ..add(optimisticMessage);
+      emit(MessagesLoaded(updatedMessages));
+
+      // --- SEND VIA SOCKET ---
+      _socket!.emit('sendMessage', {
+        'senderId': int.parse(_currentUserId!),
+        'receiverId': int.parse(event.chatId),
+        'content': event.content,
+      });
+      // The server will save it and broadcast 'receiveMessage'
+      // which our _onReceiveMessage handler will catch.
+    }
   }
+
+  // --- NEW: HANDLE INCOMING SOCKET MESSAGES ---
+  Future<void> _onReceiveMessage(
+    _ReceiveMessageEvent event,
+    Emitter<ChatState> emit,
+  ) async {
+    final currentState = state;
+    if (currentState is MessagesLoaded && _currentUserId != null) {
+      final newMessage =
+          MessageModel.fromJson(event.messageData, _currentUserId!);
+
+      // Avoid duplicates from optimistic send
+      // Check if we already have this message (by content and sender)
+      final bool alreadyExists = currentState.messages.any((msg) =>
+          msg.content == newMessage.content &&
+          msg.senderId == newMessage.senderId &&
+          !msg.isSent // Check if it was the optimistic one
+          );
+
+      if (alreadyExists) {
+        // Find the optimistic message and mark it as sent
+        final updatedMessages = currentState.messages.map((msg) {
+          if (msg.content == newMessage.content && msg.senderId == 'me' && !msg.isSent) {
+            return MessageModel(
+              id: newMessage.id, // Update with real ID
+              senderId: 'me',
+              content: msg.content,
+              timestamp: newMessage.timestamp,
+              isSent: true, // Mark as sent
+            );
+          }
+          return msg;
+        }).toList();
+        emit(MessagesLoaded(updatedMessages));
+      } else if (newMessage.senderId == 'other') {
+        // It's a new message from the other person
+        final updatedMessages = List<MessageModel>.from(currentState.messages)
+          ..add(newMessage);
+        emit(MessagesLoaded(updatedMessages));
+      }
+    }
+  }
+
+  // --- NEW: CLEAN UP SOCKET ON CLOSE ---
+  @override
+  Future<void> close() {
+    _socket?.dispose();
+    _messageSubscription?.cancel();
+    return super.close();
+  }
+}
+
+// --- NEW: INTERNAL EVENTS FOR SOCKET ---
+class _SocketConnectEvent extends ChatEvent {}
+
+class _ReceiveMessageEvent extends ChatEvent {
+  final Map<String, dynamic> messageData;
+  _ReceiveMessageEvent(this.messageData);
 }

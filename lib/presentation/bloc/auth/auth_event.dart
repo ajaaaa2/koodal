@@ -31,3 +31,5 @@ class SignUpEvent extends AuthEvent {
 
 // Event for logging out
 class LogoutEvent extends AuthEvent {}
+
+class CheckAuthStatus extends AuthEvent {}

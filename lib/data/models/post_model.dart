@@ -1,6 +1,7 @@
-// In post_model.dart
+// lib/data/models/post_model.dart
+import 'package:equatable/equatable.dart';
 
-class PostModel {
+class PostModel extends Equatable {
   final String id;
   final String userId;
   final String username;
@@ -12,8 +13,10 @@ class PostModel {
   final int commentsCount;
   final int sharesCount;
   final bool isLiked;
+  // We don't need the full comment list here,
+  // the BLoC and PostDetailPage handle that separately.
 
-  PostModel({
+  const PostModel({
     required this.id,
     required this.userId,
     required this.username,
@@ -27,7 +30,26 @@ class PostModel {
     this.isLiked = false,
   });
 
-  // --- ADD THIS METHOD ---
+  // --- ADD THIS FACTORY ---
+  factory PostModel.fromJson(Map<String, dynamic> json) {
+    final user = json['User'] ?? {};
+    final comments = json['Comments'] as List? ?? [];
+    
+    return PostModel(
+      id: json['id'].toString(),
+      userId: json['userId'].toString(),
+      content: json['content'],
+      imageUrl: json['mediaUrl'], // Backend uses mediaUrl
+      timestamp: DateTime.parse(json['createdAt']),
+      likesCount: json['likes'] ?? 0,
+      commentsCount: comments.length, // Get count from the included array
+      username: user['name'] ?? 'Unknown User',
+      userAvatar: user['profilePic'], // Backend uses profilePic
+      isLiked: false, // Backend doesn't track this per user, so default to false
+    );
+  }
+  // --- END OF FACTORY ---
+
   PostModel copyWith({
     String? id,
     String? userId,
@@ -56,5 +78,17 @@ class PostModel {
     );
   }
 
-  // --- END OF METHOD ---
+  @override
+  List<Object?> get props => [
+        id,
+        userId,
+        username,
+        userAvatar,
+        content,
+        imageUrl,
+        likesCount,
+        commentsCount,
+        sharesCount,
+        isLiked,
+      ];
 }

@@ -1,5 +1,6 @@
+// lib/data/models/chat_model.dart
 class ChatModel {
-  final String id;
+  final String id; // This will be the *other user's* ID
   final String name;
   final String? lastMessage;
   final DateTime? timestamp;
@@ -18,4 +19,24 @@ class ChatModel {
     this.unreadCount = 0,
     this.isMuted = false,
   });
+
+  // --- ADD THIS FACTORY ---
+  factory ChatModel.fromJson(Map<String, dynamic> json) {
+    final user = json['user'] ?? {};
+    final lastMessage = json['lastMessage'] ?? {};
+
+    return ChatModel(
+      id: user['id'].toString(), // The ID of the chat is the other user's ID
+      name: user['name'] ?? 'Unknown',
+      avatarUrl: user['profilePic'], // Backend uses profilePic
+      lastMessage: lastMessage['content'],
+      timestamp: lastMessage['createdAt'] != null
+          ? DateTime.parse(lastMessage['createdAt'])
+          : null,
+      isOnline: false, // Socket.io will manage this
+      unreadCount: 0,  // Logic for this would be custom
+      isMuted: false,  // Logic for this would be custom
+    );
+  }
+  // --- END OF FACTORY ---
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/presentation/pages/home/main_navigation.dart';
-import 'package:flutter_application_1/presentation/pages/profile/edit_profile_page.dart';
+import 'package:flutter_application_1/core/widgets/gradient_button.dart';
+import 'package:flutter_application_1/core/utils/constants.dart';
 
 class ModernInterestsPage extends StatefulWidget {
   const ModernInterestsPage({Key? key}) : super(key: key);
@@ -11,26 +12,39 @@ class ModernInterestsPage extends StatefulWidget {
 
 class _ModernInterestsPageState extends State<ModernInterestsPage>
     with TickerProviderStateMixin {
+  // ... (State variables and lists are unchanged)
   final Set<String> _selectedInterests = {};
   late AnimationController _controller;
 
   final List<InterestItem> _interests = [
-    InterestItem('Gaming', Icons.sports_esports, const Color(0xFF667eea)),
-    InterestItem('Music', Icons.music_note, const Color(0xFFf093fb)),
-    InterestItem('Travel', Icons.flight, const Color(0xFF4ECDC4)),
-    InterestItem('Photography', Icons.camera_alt, const Color(0xFFFF6B6B)),
-    InterestItem('Fitness', Icons.fitness_center, const Color(0xFF44A08D)),
-    InterestItem('Food', Icons.restaurant, const Color(0xFFf093fb)),
-    InterestItem('Art', Icons.palette, const Color(0xFF667eea)),
-    InterestItem('Movies', Icons.movie, const Color(0xFFFF6B6B)),
-    InterestItem('Reading', Icons.menu_book, const Color(0xFF4ECDC4)),
-    InterestItem('Tech', Icons.computer, const Color(0xFF764ba2)),
-    InterestItem('Fashion', Icons.shopping_bag, const Color(0xFFf5576c)),
-    InterestItem('Sports', Icons.sports_basketball, const Color(0xFF44A08D)),
-    InterestItem('Cooking', Icons.local_dining, const Color(0xFFFF8E53)),
-    InterestItem('Dancing', Icons.music_note, const Color(0xFFf093fb)),
-    InterestItem('Nature', Icons.nature, const Color(0xFF4ECDC4)),
-    InterestItem('Pets', Icons.pets, const Color(0xFFFF6B6B)),
+    InterestItem(
+      'Gaming',
+      Icons.sports_esports,
+      AppConstants.purpleGradient[0],
+    ),
+    InterestItem('Music', Icons.music_note, AppConstants.pinkGradient[0]),
+    InterestItem('Travel', Icons.flight, AppConstants.tealGradient[0]),
+    InterestItem('Photography', Icons.camera_alt, AppConstants.pinkGradient[1]),
+    InterestItem('Fitness', Icons.fitness_center, AppConstants.tealGradient[1]),
+    InterestItem('Food', Icons.restaurant, AppConstants.pinkGradient[0]),
+    InterestItem('Art', Icons.palette, AppConstants.purpleGradient[0]),
+    InterestItem('Movies', Icons.movie, AppConstants.pinkGradient[1]),
+    InterestItem('Reading', Icons.menu_book, AppConstants.tealGradient[0]),
+    InterestItem('Tech', Icons.computer, AppConstants.purpleGradient[1]),
+    InterestItem('Fashion', Icons.shopping_bag, AppConstants.pinkGradient[1]),
+    InterestItem(
+      'Sports',
+      Icons.sports_basketball,
+      AppConstants.tealGradient[1],
+    ),
+    InterestItem(
+      'Cooking',
+      Icons.local_dining,
+      const Color(0xFFFF8E53),
+    ), // This one wasn't in constants
+    InterestItem('Dancing', Icons.music_note, AppConstants.pinkGradient[0]),
+    InterestItem('Nature', Icons.nature, AppConstants.tealGradient[0]),
+    InterestItem('Pets', Icons.pets, AppConstants.pinkGradient[1]),
   ];
 
   @override
@@ -38,7 +52,8 @@ class _ModernInterestsPageState extends State<ModernInterestsPage>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 300),
+      // --- USE CONSTANT ---
+      duration: AppConstants.shortDuration,
     );
   }
 
@@ -77,7 +92,8 @@ class _ModernInterestsPageState extends State<ModernInterestsPage>
             children: [
               // Header
               Padding(
-                padding: const EdgeInsets.all(24),
+                // --- USE CONSTANT ---
+                padding: const EdgeInsets.all(AppConstants.largePadding),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -88,14 +104,16 @@ class _ModernInterestsPageState extends State<ModernInterestsPage>
                           child: Container(
                             height: 4,
                             decoration: BoxDecoration(
+                              // --- USE CONSTANT ---
                               gradient: const LinearGradient(
-                                colors: [Color(0xFF667eea), Color(0xFF764ba2)],
+                                colors: AppConstants.purpleGradient,
                               ),
                               borderRadius: BorderRadius.circular(2),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        // --- USE CONSTANT ---
+                        const SizedBox(width: AppConstants.smallPadding),
                         Expanded(
                           child: Container(
                             height: 4,
@@ -131,18 +149,21 @@ class _ModernInterestsPageState extends State<ModernInterestsPage>
                         height: 1.5,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    // --- USE CONSTANT ---
+                    const SizedBox(height: AppConstants.smallPadding),
 
                     // Counter
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
+                        // --- USE CONSTANT ---
+                        horizontal: AppConstants.defaultPadding,
+                        vertical: AppConstants.smallPadding,
                       ),
                       decoration: BoxDecoration(
                         gradient: _selectedInterests.length >= 3
+                            // --- USE CONSTANT ---
                             ? const LinearGradient(
-                                colors: [Color(0xFF667eea), Color(0xFF764ba2)],
+                                colors: AppConstants.purpleGradient,
                               )
                             : null,
                         color: _selectedInterests.length >= 3
@@ -168,12 +189,16 @@ class _ModernInterestsPageState extends State<ModernInterestsPage>
               // Interests Grid
               Expanded(
                 child: GridView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  // --- USE CONSTANT ---
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppConstants.largePadding,
+                  ),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
                     childAspectRatio: 1.5,
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
+                    // --- USE CONSTANT ---
+                    crossAxisSpacing: AppConstants.defaultPadding,
+                    mainAxisSpacing: AppConstants.defaultPadding,
                   ),
                   itemCount: _interests.length,
                   itemBuilder: (context, index) {
@@ -193,12 +218,16 @@ class _ModernInterestsPageState extends State<ModernInterestsPage>
 
               // Continue Button
               Padding(
-                padding: const EdgeInsets.all(24),
+                // --- USE CONSTANT ---
+                padding: const EdgeInsets.all(AppConstants.largePadding),
                 child: Column(
                   children: [
                     if (!canContinue)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
+                        // --- USE CONSTANT ---
+                        padding: const EdgeInsets.only(
+                          bottom: AppConstants.defaultPadding,
+                        ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -207,7 +236,8 @@ class _ModernInterestsPageState extends State<ModernInterestsPage>
                               size: 16,
                               color: Colors.grey.shade600,
                             ),
-                            const SizedBox(width: 8),
+                            // --- USE CONSTANT ---
+                            const SizedBox(width: AppConstants.smallPadding),
                             Text(
                               'Select ${3 - _selectedInterests.length} more to continue',
                               style: TextStyle(
@@ -218,78 +248,28 @@ class _ModernInterestsPageState extends State<ModernInterestsPage>
                           ],
                         ),
                       ),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 56,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        decoration: BoxDecoration(
-                          gradient: canContinue
-                              ? const LinearGradient(
-                                  colors: [
-                                    Color(0xFF667eea),
-                                    Color(0xFF764ba2),
-                                  ],
-                                )
-                              : null,
-                          color: canContinue ? null : Colors.grey.shade900,
-                          borderRadius: BorderRadius.circular(28),
-                          boxShadow: canContinue
-                              ? [
-                                  BoxShadow(
-                                    color: const Color(
-                                      0xFF667eea,
-                                    ).withOpacity(0.5),
-                                    blurRadius: 20,
-                                    spreadRadius: 2,
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: ElevatedButton(
-                          onPressed: canContinue
-                              ? () {
-                                  // Navigate to main app
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => MainNavigation(),
-                                    ),
-                                  );
-                                }
-                              : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.transparent,
-                            shadowColor: Colors.transparent,
-                            disabledBackgroundColor: Colors.transparent,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(28),
-                            ),
-                          ),
-                          child: Text(
-                            'Continue',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: canContinue
-                                  ? Colors.white
-                                  : Colors.grey.shade700,
-                            ),
-                          ),
-                        ),
-                      ),
+                    GradientButton(
+                      onPressed: canContinue
+                          ? () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => MainNavigation(),
+                                ),
+                              );
+                            }
+                          : null,
+                      // --- USE CONSTANT ---
+                      gradientColors: AppConstants.purpleGradient,
+                      child: const Text('Continue'),
                     ),
-                    const SizedBox(height: 16),
+                    // --- USE CONSTANT ---
+                    const SizedBox(height: AppConstants.defaultPadding),
                     TextButton(
                       onPressed: () {
-                        // Skip to main app
-                        Navigator.pushReplacement(
+                        Navigator.of(
                           context,
-                          MaterialPageRoute(
-                            builder: (context) =>
-                                const MainNavigation(), // MainNavigation
-                          ),
-                        );
+                        ).popUntil((route) => route.isFirst);
                       },
                       child: Text(
                         'Skip for now',
@@ -311,6 +291,7 @@ class _ModernInterestsPageState extends State<ModernInterestsPage>
 }
 
 class InterestItem {
+  // ... (Class is unchanged)
   final String name;
   final IconData icon;
   final Color color;
@@ -319,6 +300,7 @@ class InterestItem {
 }
 
 class _InterestCard extends StatelessWidget {
+  // ... (Widget constructor is unchanged)
   final InterestItem interest;
   final bool isSelected;
   final VoidCallback onTap;
@@ -334,7 +316,8 @@ class _InterestCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
+        // --- USE CONSTANT ---
+        duration: AppConstants.shortDuration,
         curve: Curves.easeInOut,
         decoration: BoxDecoration(
           gradient: isSelected
@@ -345,7 +328,7 @@ class _InterestCard extends StatelessWidget {
                 )
               : null,
           color: isSelected ? null : const Color(0xFF1E1E1E),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(20), // Could be a constant
           border: Border.all(
             color: isSelected ? Colors.transparent : Colors.grey.shade800,
             width: 1.5,
@@ -369,7 +352,8 @@ class _InterestCard extends StatelessWidget {
                 children: [
                   AnimatedScale(
                     scale: isSelected ? 1.1 : 1.0,
-                    duration: const Duration(milliseconds: 300),
+                    // --- USE CONSTANT ---
+                    duration: AppConstants.shortDuration,
                     child: Icon(
                       interest.icon,
                       size: 40,
@@ -395,14 +379,18 @@ class _InterestCard extends StatelessWidget {
                 top: 12,
                 right: 12,
                 child: Container(
-                  padding: const EdgeInsets.all(4),
+                  // --- USE CONSTANT ---
+                  padding: const EdgeInsets.all(
+                    AppConstants.smallPadding / 2,
+                  ), // 4
                   decoration: BoxDecoration(
                     color: Colors.white,
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withOpacity(0.2),
-                        blurRadius: 8,
+                        // --- USE CONSTANT ---
+                        blurRadius: AppConstants.smallPadding, // 8
                       ),
                     ],
                   ),

@@ -1,5 +1,17 @@
+// lib/presentation/pages/discover/discover_page.dart
+import 'dart:async'; // <-- ADD
 import 'package:flutter/material.dart';
+import 'package:flutter_application_1/core/widgets/empty_state.dart'; // <-- ADD
+import 'package:flutter_application_1/core/widgets/loading_widget.dart'; // <-- ADD
+import 'package:flutter_application_1/data/models/user_model.dart'; // <-- ADD
+import 'package:flutter_application_1/presentation/bloc/discover/discover_bloc.dart'; // <-- ADD
+import 'package:flutter_application_1/presentation/bloc/discover/discover_event.dart'; // <-- ADD
+import 'package:flutter_application_1/presentation/bloc/discover/discover_state.dart'; // <-- ADD
+import 'package:flutter_application_1/presentation/pages/notifications/notifications_page.dart';
+import 'package:flutter_application_1/presentation/pages/profile/profile_page.dart'; // <-- ADD
+import 'package:flutter_bloc/flutter_bloc.dart'; // <-- ADD
 
+// --- 1. CONVERT TO STATEFULWIDGET ---
 class DiscoverPage extends StatefulWidget {
   const DiscoverPage({Key? key}) : super(key: key);
 
@@ -8,6 +20,27 @@ class DiscoverPage extends StatefulWidget {
 }
 
 class _DiscoverPageState extends State<DiscoverPage> {
+  // --- 2. ADD CONTROLLER ---
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.addListener(_onSearchChanged);
+  }
+
+  @override
+  void dispose() {
+    _searchController.removeListener(_onSearchChanged);
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  // --- 3. ADD DEBOUNCED SEARCH HANDLER ---
+  void _onSearchChanged() {
+    context.read<DiscoverBloc>().add(SearchUsersEvent(_searchController.text));
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -33,6 +66,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                     letterSpacing: -0.5,
                   ),
                 ),
+                // (Notification button is unchanged)
                 IconButton(
                   icon: Stack(
                     children: [
@@ -57,13 +91,21 @@ class _DiscoverPageState extends State<DiscoverPage> {
                       ),
                     ],
                   ),
-                  onPressed: () {},
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const NotificationsPage(),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
           ),
         ),
       ),
+      // --- 4. UPDATE THE BODY ---
       body: NestedScrollView(
         headerSliverBuilder: (context, innerBoxIsScrolled) {
           return [
@@ -78,6 +120,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                     borderRadius: BorderRadius.circular(25),
                   ),
                   child: TextField(
+                    controller: _searchController, // <-- ASSIGN CONTROLLER
                     decoration: InputDecoration(
                       hintText: 'Search people, interests...',
                       hintStyle: TextStyle(
@@ -88,10 +131,15 @@ class _DiscoverPageState extends State<DiscoverPage> {
                         Icons.search,
                         color: Colors.grey.shade600,
                       ),
-                      suffixIcon: Icon(
-                        Icons.tune_outlined,
-                        color: Colors.grey.shade600,
-                      ),
+                      // --- ADD CLEAR BUTTON ---
+                      suffixIcon: _searchController.text.isNotEmpty
+                          ? IconButton(
+                              icon: Icon(Icons.close, color: Colors.grey.shade600),
+                              onPressed: () {
+                                _searchController.clear();
+                              },
+                            )
+                          : null,
                       border: InputBorder.none,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 20,
@@ -102,108 +150,150 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 ),
               ),
             ),
-
-            // Live Section
-            SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          '🔴 Live Now',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () {},
-                          child: const Text('See All'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(
-                    height: 180,
-                    child: ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      itemCount: 4,
-                      itemBuilder: (context, index) {
-                        final titles = [
-                          'Robbinsoh',
-                          'Nathan S',
-                          'Budiarti',
-                          'Alex',
-                        ];
-                        final images = [
-                          'https://picsum.photos/seed/campfire/300/400',
-                          'https://picsum.photos/seed/kitchen/300/400',
-                          'https://picsum.photos/seed/coffee/300/400',
-                          'https://picsum.photos/seed/nature/300/400',
-                        ];
-                        final tags = ['Live', 'Premier', 'Live', ''];
-
-                        return _LiveStoryCard(
-                          imageUrl: images[index],
-                          name: titles[index],
-                          tag: tags[index],
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Trending Header
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16.0, 24.0, 16.0, 16.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            // --- 5. HIDE STATIC CONTENT IF SEARCHING ---
+            if (_searchController.text.isEmpty) ...[
+              // Live Section
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      '🔥 Trending',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            '🔴 Live Now',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {},
+                            child: const Text('See All'),
+                          ),
+                        ],
                       ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF667eea), Color(0xFF764ba2)],
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text(
-                        'Popular',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
+                    SizedBox(
+                      height: 180,
+                      child: ListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount: 4,
+                        itemBuilder: (context, index) {
+                          final titles = [
+                            'Robbinsoh',
+                            'Nathan S',
+                            'Budiarti',
+                            'Alex',
+                          ];
+                          final images = [
+                            'https://picsum.photos/seed/campfire/300/400',
+                            'https://picsum.photos/seed/kitchen/300/400',
+                            'https://picsum.photos/seed/coffee/300/400',
+                            'https://picsum.photos/seed/nature/300/400',
+                          ];
+                          final tags = ['Live', 'Premier', 'Live', ''];
+
+                          return _LiveStoryCard(
+                            imageUrl: images[index],
+                            name: titles[index],
+                            tag: tags[index],
+                          );
+                        },
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
+              // Trending Header
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16.0, 24.0, 16.0, 16.0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        '🔥 Trending',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF667eea), Color(0xFF764ba2)],
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Text(
+                          'Popular',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ]
           ];
         },
-        body: ListView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          itemCount: 5,
-          itemBuilder: (context, index) {
-            return _TrendingPostCard(index: index);
+        // --- 6. REPLACE STATIC LIST WITH BLOCBUILDER ---
+        body: BlocBuilder<DiscoverBloc, DiscoverState>(
+          builder: (context, state) {
+            if (_searchController.text.isEmpty) {
+              // Show trending posts if not searching
+              return ListView.builder(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: 5,
+                itemBuilder: (context, index) {
+                  return _TrendingPostCard(index: index);
+                },
+              );
+            }
+
+            if (state is DiscoverLoading) {
+              return const LoadingWidget(message: 'Searching...');
+            }
+
+            if (state is DiscoverError) {
+              return EmptyState(
+                icon: Icons.error_outline,
+                title: 'Search Failed',
+                message: state.message,
+              );
+            }
+
+            if (state is DiscoverLoaded) {
+              if (state.users.isEmpty) {
+                return const EmptyState(
+                  icon: Icons.person_search,
+                  title: 'No Users Found',
+                  message: 'Try a different name, email, or interest.',
+                );
+              }
+              // Show search results
+              return ListView.builder(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: state.users.length,
+                itemBuilder: (context, index) {
+                  return _UserSearchResultTile(user: state.users[index]);
+                },
+              );
+            }
+
+            // DiscoverInitial (search bar has text but no results yet)
+            return const SizedBox.shrink();
           },
         ),
       ),
@@ -211,6 +301,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
   }
 }
 
+// --- (Helper widgets _LiveStoryCard and _TrendingPostCard are unchanged) ---
+// ... (paste _LiveStoryCard and _TrendingPostCard here)
 class _LiveStoryCard extends StatelessWidget {
   final String imageUrl;
   final String name;
@@ -428,4 +520,45 @@ class _TrendingPostCard extends StatelessWidget {
     );
   }
 }
- 
+// --- 7. ADD THIS NEW HELPER WIDGET FOR RESULTS ---
+class _UserSearchResultTile extends StatelessWidget {
+  final UserModel user;
+  const _UserSearchResultTile({required this.user});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8),
+      leading: CircleAvatar(
+        radius: 24,
+        backgroundImage: user.avatarUrl != null
+            ? NetworkImage(user.avatarUrl!)
+            : null,
+        backgroundColor: Colors.grey.shade800,
+        child: user.avatarUrl == null
+            ? Text(
+                user.name.isNotEmpty ? user.name[0].toUpperCase() : '?',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              )
+            : null,
+      ),
+      title: Text(
+        user.name,
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+      subtitle: Text(
+        user.username, // This is the email from the backend
+        style: TextStyle(color: Colors.grey.shade500),
+      ),
+      onTap: () {
+        // Navigate to the user's profile page
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ModernProfilePage(userId: user.id),
+          ),
+        );
+      },
+    );
+  }
+}

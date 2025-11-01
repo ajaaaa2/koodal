@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/presentation/bloc/profile/profile_event.dart';
 import 'package:flutter_application_1/presentation/bloc/profile/profile_state.dart';
@@ -6,8 +7,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../data/models/user_model.dart';
 import '../../bloc/profile/profile_bloc.dart';
+import 'package:flutter_application_1/core/widgets/gradient_button.dart';
+import 'package:flutter_application_1/core/utils/constants.dart';
+// --- 1. IMPORT THE NEW WIDGET ---
+import 'package:flutter_application_1/core/widgets/modern_text_field.dart';
 
 class EditProfilePage extends StatefulWidget {
+  // ... (StatefulWidget is unchanged)
   final UserModel user;
   const EditProfilePage({Key? key, required this.user}) : super(key: key);
 
@@ -16,11 +22,10 @@ class EditProfilePage extends StatefulWidget {
 }
 
 class _EditProfilePageState extends State<EditProfilePage> {
+  // ... (State variables and methods are unchanged)
   late TextEditingController _nameController;
   late TextEditingController _usernameController;
   late TextEditingController _bioController;
-
-  // This holds the new image file the user picks
   XFile? _pickedImage;
 
   @override
@@ -39,11 +44,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
     super.dispose();
   }
 
-  // Shows the Camera/Gallery bottom sheet
   void _showImagePickerOptions() {
+    // ... (Method is unchanged)
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1E1E1E), // Matches your theme
+      backgroundColor: const Color(0xFF1E1E1E),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -53,9 +58,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.photo_camera,
-                  color: Color(0xFF667eea),
+                  color: AppConstants.purpleGradient[0],
                 ),
                 title: const Text('Take Photo'),
                 onTap: () {
@@ -64,9 +69,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 },
               ),
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.photo_library,
-                  color: Color(0xFF4ECDC4),
+                  color: AppConstants.tealGradient[0],
                 ),
                 title: const Text('Choose from Gallery'),
                 onTap: () {
@@ -81,8 +86,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
     );
   }
 
-  // Handles the actual image picking logic
   Future<void> _pickImage(ImageSource source) async {
+    // ... (Method is unchanged)
     final ImagePicker picker = ImagePicker();
     final XFile? image = await picker.pickImage(source: source);
     if (image != null) {
@@ -92,17 +97,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
     }
   }
 
-  // ** THIS IS THE CORRECTED SAVE FUNCTION **
   void _saveChanges() {
-    // Use `copyWith` to create an updated user model safely
+    // ... (Method is unchanged)
     final updatedUser = widget.user.copyWith(
       name: _nameController.text,
       username: _usernameController.text,
       bio: _bioController.text,
-      avatarUrl: '',
     );
-
-    // Dispatch the event, passing *both* the user model and the new image file
     context.read<ProfileBloc>().add(
       UpdateProfileEvent(updatedUser, imageFile: _pickedImage),
     );
@@ -112,6 +113,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        // ... (AppBar is unchanged)
         title: const Text(
           'Edit Profile',
           style: TextStyle(fontWeight: FontWeight.w800),
@@ -125,18 +127,16 @@ class _EditProfilePageState extends State<EditProfilePage> {
       ),
       body: BlocListener<ProfileBloc, ProfileState>(
         listener: (context, state) {
+          // ... (BlocListener is unchanged)
           if (state is ProfileUpdated) {
-            // Show success snackbar
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Profile updated successfully!'),
-                backgroundColor: Color(0xFF4ECDC4),
+              SnackBar(
+                content: const Text('Profile updated successfully!'),
+                backgroundColor: AppConstants.tealGradient[0],
               ),
             );
-            // Pop the page *after* the BLoC has processed the update
             Navigator.pop(context);
           } else if (state is ProfileError) {
-            // Show error snackbar
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(state.message),
@@ -146,11 +146,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
           }
         },
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppConstants.largePadding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Profile picture
+              // ... (Profile picture Stack is unchanged)
               Stack(
                 children: [
                   Container(
@@ -159,17 +159,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: const Color(0xFF667eea),
+                        color: AppConstants.purpleGradient[0],
                         width: 3,
                       ),
                     ),
                     child: CircleAvatar(
                       radius: 60,
                       backgroundColor: const Color(0xFF1E1E1E),
-                      // Logic to display the correct image:
-                      // 1. New picked image (if it exists)
-                      // 2. Existing user avatarUrl (if it exists)
-                      // 3. Fallback initials
                       backgroundImage: _pickedImage != null
                           ? FileImage(File(_pickedImage!.path))
                           : (widget.user.avatarUrl != null
@@ -180,7 +176,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
                           (_pickedImage == null &&
                               widget.user.avatarUrl == null)
                           ? Text(
-                              widget.user.name[0].toUpperCase(),
+                              widget.user.name.isNotEmpty
+                                  ? widget.user.name[0].toUpperCase()
+                                  : '?',
                               style: const TextStyle(
                                 fontSize: 48,
                                 fontWeight: FontWeight.bold,
@@ -195,10 +193,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     child: GestureDetector(
                       onTap: _showImagePickerOptions,
                       child: Container(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(
+                          AppConstants.smallPadding,
+                        ),
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
-                            colors: [Color(0xFF667eea), Color(0xFF764ba2)],
+                            colors: AppConstants.purpleGradient,
                           ),
                           shape: BoxShape.circle,
                           border: Border.all(
@@ -216,91 +216,55 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppConstants.smallPadding),
               TextButton(
                 onPressed: _showImagePickerOptions,
-                child: const Text(
+                child: Text(
                   'Change Picture',
                   style: TextStyle(
-                    color: Color(0xFF667eea),
+                    color: AppConstants.purpleGradient[0],
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               const SizedBox(height: 32),
 
-              // Text Fields
-              _ModernEditTextField(
+              // --- 2. USE THE NEW WIDGET ---
+              ModernTextField(
                 controller: _nameController,
                 label: 'Name',
+                hintText: 'Enter your name', // Hint text is good practice
                 icon: Icons.person_outline,
               ),
-              const SizedBox(height: 16),
-              _ModernEditTextField(
+              const SizedBox(height: AppConstants.defaultPadding),
+              ModernTextField(
                 controller: _usernameController,
                 label: 'Username',
+                hintText: 'Enter your username',
                 icon: Icons.alternate_email,
               ),
-              const SizedBox(height: 16),
-              _ModernEditTextField(
+              const SizedBox(height: AppConstants.defaultPadding),
+              ModernTextField(
                 controller: _bioController,
                 label: 'Bio',
+                hintText: 'Tell us about yourself...',
                 icon: Icons.edit_outlined,
                 maxLines: 4,
               ),
               const SizedBox(height: 40),
 
               // Save button
-              SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: BlocBuilder<ProfileBloc, ProfileState>(
-                  builder: (context, state) {
-                    final bool isLoading = state is ProfileLoading;
-                    return Container(
-                      decoration: BoxDecoration(
-                        gradient: isLoading
-                            ? null
-                            : const LinearGradient(
-                                colors: [Color(0xFF667eea), Color(0xFF764ba2)],
-                              ),
-                        color: isLoading ? Colors.grey.shade800 : null,
-                        borderRadius: BorderRadius.circular(28),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF667eea).withOpacity(0.5),
-                            blurRadius: 20,
-                            spreadRadius: 2,
-                          ),
-                        ],
-                      ),
-                      child: ElevatedButton(
-                        // ** USE THE CORRECTED SAVE FUNCTION **
-                        onPressed: isLoading ? null : _saveChanges,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.transparent,
-                          shadowColor: Colors.transparent,
-                          disabledBackgroundColor: Colors.transparent,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(28),
-                          ),
-                        ),
-                        child: isLoading
-                            ? const CircularProgressIndicator(
-                                color: Colors.white,
-                              )
-                            : const Text(
-                                'Save Changes',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
-                      ),
-                    );
-                  },
-                ),
+              BlocBuilder<ProfileBloc, ProfileState>(
+                builder: (context, state) {
+                  // ... (Button is unchanged)
+                  final bool isLoading = state is ProfileLoading;
+                  return GradientButton(
+                    onPressed: isLoading ? null : _saveChanges,
+                    isLoading: isLoading,
+                    gradientColors: AppConstants.purpleGradient,
+                    child: const Text('Save Changes'),
+                  );
+                },
               ),
             ],
           ),
@@ -310,57 +274,4 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 }
 
-// A custom helper widget to match your theme
-class _ModernEditTextField extends StatelessWidget {
-  final TextEditingController controller;
-  final String label;
-  final IconData icon;
-  final int maxLines;
-
-  const _ModernEditTextField({
-    required this.controller,
-    required this.label,
-    required this.icon,
-    this.maxLines = 1,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 12, bottom: 8),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: Colors.grey.shade400,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-            ),
-          ),
-        ),
-        Container(
-          decoration: BoxDecoration(
-            color: const Color(0xFF1E1E1E),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.grey.shade800, width: 1),
-          ),
-          child: TextField(
-            controller: controller,
-            maxLines: maxLines,
-            style: const TextStyle(color: Colors.white, fontSize: 15),
-            decoration: InputDecoration(
-              prefixIcon: Icon(icon, color: Colors.grey.shade600, size: 22),
-              border: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 18,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
+// --- 3. DELETE THE _ModernEditTextField WIDGET ---

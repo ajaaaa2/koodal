@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'dart:math' as math;
 
 import 'package:flutter_application_1/presentation/pages/auth/login_page.dart';
+import 'package:flutter_application_1/core/widgets/gradient_button.dart';
+import 'package:flutter_application_1/core/utils/constants.dart';
 
 class ModernWelcomePage extends StatefulWidget {
   const ModernWelcomePage({Key? key}) : super(key: key);
@@ -11,7 +13,8 @@ class ModernWelcomePage extends StatefulWidget {
 }
 
 class _ModernWelcomePageState extends State<ModernWelcomePage>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
+  // ... (State variables are unchanged)
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
@@ -23,21 +26,24 @@ class _ModernWelcomePageState extends State<ModernWelcomePage>
       description:
           'Discover and connect with people who share your passions and interests',
       icon: Icons.people_rounded,
-      gradient: const [Color(0xFF667eea), Color(0xFF764ba2)],
+      // --- USE CONSTANT ---
+      gradient: AppConstants.purpleGradient,
     ),
     OnboardingData(
       title: 'Share Your\nMoments',
       description:
           'Post photos, videos, and stories to share your life with friends',
       icon: Icons.photo_camera_rounded,
-      gradient: const [Color(0xFFf093fb), Color(0xFFf5576c)],
+      // --- USE CONSTANT ---
+      gradient: AppConstants.pinkGradient,
     ),
     OnboardingData(
       title: 'Join Events &\nActivities',
       description:
           'Discover exciting events and activities happening around you',
       icon: Icons.event_rounded,
-      gradient: const [Color(0xFF4ECDC4), Color(0xFF44A08D)],
+      // --- USE CONSTANT ---
+      gradient: AppConstants.tealGradient,
     ),
   ];
 
@@ -46,7 +52,8 @@ class _ModernWelcomePageState extends State<ModernWelcomePage>
     super.initState();
     _animationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1500),
+      // --- USE CONSTANT ---
+      duration: AppConstants.longDuration,
     );
 
     _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
@@ -68,12 +75,12 @@ class _ModernWelcomePageState extends State<ModernWelcomePage>
   }
 
   void _nextPage() {
+    // ... (Method is unchanged)
     if (_currentPage < _pages.length - 1) {
       setState(() => _currentPage++);
       _animationController.reset();
       _animationController.forward();
     } else {
-      // Navigate to login page
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => const ModernLoginPage()),
@@ -82,6 +89,7 @@ class _ModernWelcomePageState extends State<ModernWelcomePage>
   }
 
   void _skip() {
+    // ... (Method is unchanged)
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (context) => const ModernLoginPage()),
@@ -108,7 +116,8 @@ class _ModernWelcomePageState extends State<ModernWelcomePage>
               Align(
                 alignment: Alignment.topRight,
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  // --- USE CONSTANT ---
+                  padding: const EdgeInsets.all(AppConstants.defaultPadding),
                   child: TextButton(
                     onPressed: _skip,
                     style: TextButton.styleFrom(
@@ -133,6 +142,7 @@ class _ModernWelcomePageState extends State<ModernWelcomePage>
               ),
 
               Expanded(
+                // ... (Expanded content is unchanged)
                 child: FadeTransition(
                   opacity: _fadeAnimation,
                   child: SlideTransition(
@@ -140,14 +150,11 @@ class _ModernWelcomePageState extends State<ModernWelcomePage>
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        // Animated Icon
                         _AnimatedCircle(
                           icon: currentData.icon,
                           gradient: currentData.gradient,
                         ),
                         const SizedBox(height: 60),
-
-                        // Title
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 40),
                           child: Text(
@@ -163,8 +170,6 @@ class _ModernWelcomePageState extends State<ModernWelcomePage>
                           ),
                         ),
                         const SizedBox(height: 20),
-
-                        // Description
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 40),
                           child: Text(
@@ -205,7 +210,8 @@ class _ModernWelcomePageState extends State<ModernWelcomePage>
                       backgroundColor: Colors.white,
                       foregroundColor: currentData.gradient[0],
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(28),
+                        // --- USE CONSTANT ---
+                        borderRadius: BorderRadius.circular(AppConstants.buttonRadius * 2.33), // 28
                       ),
                       elevation: 8,
                       shadowColor: Colors.black.withOpacity(0.3),
@@ -231,6 +237,9 @@ class _ModernWelcomePageState extends State<ModernWelcomePage>
   }
 }
 
+// ... (All the code from the top of the file down to the OnboardingData class is correct)
+// ... (Keep all imports, _ModernWelcomePageState, build method, etc.)
+
 class OnboardingData {
   final String title;
   final String description;
@@ -245,6 +254,7 @@ class OnboardingData {
   });
 }
 
+// --- FIX: This should be a StatefulWidget ---
 class _AnimatedCircle extends StatefulWidget {
   final IconData icon;
   final List<Color> gradient;
@@ -255,6 +265,7 @@ class _AnimatedCircle extends StatefulWidget {
   State<_AnimatedCircle> createState() => _AnimatedCircleState();
 }
 
+// --- FIX: This state is correct as-is ---
 class _AnimatedCircleState extends State<_AnimatedCircle>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
@@ -317,6 +328,7 @@ class _AnimatedCircleState extends State<_AnimatedCircle>
               ),
             ],
           ),
+          // --- FIX: Access widget properties with `widget.` ---
           child: Icon(widget.icon, size: 90, color: widget.gradient[0]),
         ),
       ],
@@ -325,6 +337,7 @@ class _AnimatedCircleState extends State<_AnimatedCircle>
 }
 
 class _PageIndicator extends StatelessWidget {
+  // ... (This widget is correct and unchanged)
   final bool isActive;
 
   const _PageIndicator({required this.isActive});
@@ -332,10 +345,10 @@ class _PageIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
+      duration: AppConstants.shortDuration,
       margin: const EdgeInsets.symmetric(horizontal: 4),
       width: isActive ? 32 : 8,
-      height: 8,
+      height: AppConstants.smallPadding,
       decoration: BoxDecoration(
         color: isActive ? Colors.white : Colors.white.withOpacity(0.4),
         borderRadius: BorderRadius.circular(4),

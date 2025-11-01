@@ -1,5 +1,5 @@
 import 'package:equatable/equatable.dart';
-import 'package:image_picker/image_picker.dart'; // <-- Add import
+import 'package:image_picker/image_picker.dart';
 
 abstract class PostEvent extends Equatable {
   const PostEvent();
@@ -10,9 +10,19 @@ abstract class PostEvent extends Equatable {
 
 class LoadPostsEvent extends PostEvent {}
 
+// --- ADD THIS NEW EVENT ---
+class LoadCommentsEvent extends PostEvent {
+  final String postId;
+  const LoadCommentsEvent(this.postId);
+
+  @override
+  List<Object?> get props => [postId];
+}
+// --- END NEW EVENT ---
+
 class CreatePostEvent extends PostEvent {
   final String content;
-  final XFile? imageFile; // <-- Must be XFile
+  final XFile? imageFile;
 
   const CreatePostEvent(this.content, {this.imageFile});
 

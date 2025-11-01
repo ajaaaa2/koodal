@@ -1,5 +1,3 @@
-// presentation/pages/post/create_post_page.dart
-
 import 'dart:io' as io;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -7,20 +5,20 @@ import 'package:image_picker/image_picker.dart';
 import '../../bloc/post/post_bloc.dart';
 import '../../bloc/post/post_event.dart';
 import '../../bloc/post/post_state.dart';
-
-// ** 1. ADD PROFILE BLOC IMPORTS **
 import 'package:flutter_application_1/presentation/bloc/profile/profile_bloc.dart';
 import 'package:flutter_application_1/presentation/bloc/profile/profile_state.dart';
+import 'package:flutter_application_1/core/widgets/gradient_button.dart';
+import 'package:flutter_application_1/core/utils/constants.dart';
 
 class ModernCreatePostPage extends StatefulWidget {
+  // ... (Widget is unchanged)
   const ModernCreatePostPage({Key? key}) : super(key: key);
-  // ... (rest of stateful widget is fine)
   @override
   State<ModernCreatePostPage> createState() => _ModernCreatePostPageState();
 }
 
 class _ModernCreatePostPageState extends State<ModernCreatePostPage> {
-  // ... (all state variables and methods are fine)
+  // ... (State variables and methods are unchanged)
   final TextEditingController _textController = TextEditingController();
   final List<XFile> _selectedImages = [];
   String selectedPrivacy = 'Public';
@@ -54,17 +52,18 @@ class _ModernCreatePostPageState extends State<ModernCreatePostPage> {
   @override
   Widget build(BuildContext context) {
     return BlocListener<PostBloc, PostState>(
-      // ... (rest of app bar is fine)
       listener: (context, state) {
         if (state is PostCreated) {
           Navigator.pop(context);
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Post created successfully! 🎉'),
-              backgroundColor: Color(0xFF4ECDC4),
+            // --- FIX: Removed const ---
+            SnackBar(
+              content: const Text('Post created successfully! 🎉'),
+              backgroundColor: AppConstants.tealGradient[0],
             ),
           );
         } else if (state is PostError) {
+          // ... (Error handling is unchanged)
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(SnackBar(content: Text(state.message)));
@@ -73,6 +72,7 @@ class _ModernCreatePostPageState extends State<ModernCreatePostPage> {
       child: Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
+          // ... (AppBar is unchanged)
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           elevation: 0,
           leading: IconButton(
@@ -86,58 +86,41 @@ class _ModernCreatePostPageState extends State<ModernCreatePostPage> {
           actions: [
             BlocBuilder<PostBloc, PostState>(
               builder: (context, state) {
+                // ... (Button is unchanged)
                 final canPost =
                     _textController.text.isNotEmpty ||
                     _selectedImages.isNotEmpty;
-                return Container(
-                  margin: const EdgeInsets.symmetric(
-                    vertical: 8,
-                    horizontal: 8,
+                final bool isLoading = state is PostLoading;
+
+                return Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AppConstants.smallPadding, 
+                    horizontal: AppConstants.smallPadding
                   ),
-                  decoration: BoxDecoration(
-                    gradient: canPost
-                        ? const LinearGradient(
-                            colors: [Color(0xFF667eea), Color(0xFF764ba2)],
-                          )
-                        : null,
-                    color: canPost ? null : const Color(0xFF2D2D2D),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: ElevatedButton(
-                    onPressed: (state is PostLoading || !canPost)
+                  child: GradientButton(
+                    onPressed: (isLoading || !canPost)
                         ? null
                         : () {
                             context.read<PostBloc>().add(
-                              CreatePostEvent(
-                                _textController.text,
-                                imageFile: _selectedImages.isNotEmpty
-                                    ? _selectedImages[0]
-                                    : null,
-                              ),
-                            );
+                                  CreatePostEvent(
+                                    _textController.text,
+                                    imageFile: _selectedImages.isNotEmpty
+                                        ? _selectedImages[0]
+                                        : null,
+                                  ),
+                                );
                           },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      disabledBackgroundColor: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                    isLoading: isLoading,
+                    gradientColors: AppConstants.purpleGradient,
+                    height: 40, 
+                    borderRadius: 20,
+                    child: const Text(
+                      'Post',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
                     ),
-                    child: state is PostLoading
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Text(
-                            'Post',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
-                            ),
-                          ),
                   ),
                 );
               },
@@ -148,20 +131,18 @@ class _ModernCreatePostPageState extends State<ModernCreatePostPage> {
           children: [
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppConstants.defaultPadding),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // ** 2. WRAP USER INFO IN BLOCBUILDER **
                     BlocBuilder<ProfileBloc, ProfileState>(
                       builder: (context, state) {
-                        // Set defaults
+                        // ... (BlocBuilder is unchanged)
                         String userName = 'Your Name';
                         String userInitials = 'Y';
                         String? userAvatarUrl;
 
                         if (state is ProfileLoaded) {
-                          // Use real data if available
                           userName = state.user.name;
                           userInitials = state.user.name.isNotEmpty
                               ? state.user.name[0]
@@ -177,10 +158,7 @@ class _ModernCreatePostPageState extends State<ModernCreatePostPage> {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 gradient: const LinearGradient(
-                                  colors: [
-                                    Color(0xFF667eea),
-                                    Color(0xFF764ba2),
-                                  ],
+                                  colors: AppConstants.purpleGradient,
                                 ),
                               ),
                               child: Container(
@@ -191,7 +169,6 @@ class _ModernCreatePostPageState extends State<ModernCreatePostPage> {
                                     context,
                                   ).scaffoldBackgroundColor,
                                 ),
-                                // ** 3. USE DYNAMIC AVATAR DATA **
                                 child: Center(
                                   child: userAvatarUrl != null
                                       ? CircleAvatar(
@@ -213,7 +190,6 @@ class _ModernCreatePostPageState extends State<ModernCreatePostPage> {
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                // ** 4. USE DYNAMIC NAME DATA **
                                 Text(
                                   userName,
                                   style: const TextStyle(
@@ -252,7 +228,7 @@ class _ModernCreatePostPageState extends State<ModernCreatePostPage> {
 
                     // Text Input
                     TextField(
-                      // ... (rest of text field is fine)
+                      // ... (TextField is unchanged)
                       controller: _textController,
                       maxLines: null,
                       decoration: InputDecoration(
@@ -270,14 +246,14 @@ class _ModernCreatePostPageState extends State<ModernCreatePostPage> {
 
                     // Image Preview Grid
                     if (_selectedImages.isNotEmpty)
-                      // ... (rest of image grid is fine)
                       GridView.builder(
+                        // ... (GridView is unchanged)
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: _selectedImages.length == 1 ? 1 : 2,
-                          crossAxisSpacing: 8,
-                          mainAxisSpacing: 8,
+                          crossAxisSpacing: AppConstants.smallPadding,
+                          mainAxisSpacing: AppConstants.smallPadding,
                           childAspectRatio: 1,
                         ),
                         itemCount: _selectedImages.length,
@@ -286,16 +262,15 @@ class _ModernCreatePostPageState extends State<ModernCreatePostPage> {
                             fit: StackFit.expand,
                             children: [
                               ClipRRect(
-                                borderRadius: BorderRadius.circular(16),
+                                borderRadius: BorderRadius.circular(AppConstants.cardRadius),
                                 child: Image.file(
                                   io.File(_selectedImages[index].path),
                                   fit: BoxFit.cover,
                                 ),
                               ),
-                              // Gradient Overlay
                               Container(
                                 decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(16),
+                                  borderRadius: BorderRadius.circular(AppConstants.cardRadius),
                                   gradient: LinearGradient(
                                     begin: Alignment.topCenter,
                                     end: Alignment.bottomCenter,
@@ -306,14 +281,13 @@ class _ModernCreatePostPageState extends State<ModernCreatePostPage> {
                                   ),
                                 ),
                               ),
-                              // Remove Button
                               Positioned(
-                                top: 8,
-                                right: 8,
+                                top: AppConstants.smallPadding,
+                                right: AppConstants.smallPadding,
                                 child: GestureDetector(
                                   onTap: () => _removeImage(index),
                                   child: Container(
-                                    padding: const EdgeInsets.all(6),
+                                    padding: const EdgeInsets.all(AppConstants.smallPadding / 1.33), // 6
                                     decoration: BoxDecoration(
                                       color: Colors.black.withOpacity(0.6),
                                       shape: BoxShape.circle,
@@ -335,6 +309,7 @@ class _ModernCreatePostPageState extends State<ModernCreatePostPage> {
                     if (_selectedImages.isNotEmpty &&
                         _selectedImages.length < 4)
                       Padding(
+                        // ... (Button is unchanged)
                         padding: const EdgeInsets.only(top: 12),
                         child: OutlinedButton.icon(
                           onPressed: _pickImages,
@@ -343,7 +318,7 @@ class _ModernCreatePostPageState extends State<ModernCreatePostPage> {
                           style: OutlinedButton.styleFrom(
                             side: BorderSide(color: Colors.grey.shade800),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
                             ),
                           ),
                         ),
@@ -355,8 +330,7 @@ class _ModernCreatePostPageState extends State<ModernCreatePostPage> {
 
             // Bottom Toolbar
             Container(
-              // ... (rest of file is identical)
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppConstants.defaultPadding),
               decoration: BoxDecoration(
                 color: const Color(0xFF1E1E1E),
                 border: Border(
@@ -371,28 +345,28 @@ class _ModernCreatePostPageState extends State<ModernCreatePostPage> {
                       _ToolbarButton(
                         icon: Icons.image_outlined,
                         label: 'Photo',
-                        color: const Color(0xFF4ECDC4),
+                        color: AppConstants.tealGradient[0],
                         onTap: _pickImages,
                       ),
                       const SizedBox(width: 12),
                       _ToolbarButton(
                         icon: Icons.camera_alt_outlined,
                         label: 'Camera',
-                        color: const Color(0xFF667eea),
+                        color: AppConstants.purpleGradient[0],
                         onTap: _pickFromCamera,
                       ),
                       const SizedBox(width: 12),
                       _ToolbarButton(
                         icon: Icons.gif_box_outlined,
                         label: 'GIF',
-                        color: const Color(0xFFFF6B6B),
+                        color: AppConstants.pinkGradient[1],
                         onTap: () {},
                       ),
                       const SizedBox(width: 12),
                       _ToolbarButton(
                         icon: Icons.location_on_outlined,
                         label: 'Location',
-                        color: const Color(0xFFf093fb),
+                        color: AppConstants.pinkGradient[0],
                         onTap: () {},
                       ),
                     ],
@@ -406,8 +380,8 @@ class _ModernCreatePostPageState extends State<ModernCreatePostPage> {
     );
   }
 
-  // ... (rest of file, _showPrivacyOptions, dispose, _ToolbarButton, _PrivacyOption)
   void _showPrivacyOptions() {
+    // ... (Method is unchanged)
     showModalBottomSheet(
       context: context,
       backgroundColor: const Color(0xFF1E1E1E),
@@ -481,6 +455,7 @@ class _ModernCreatePostPageState extends State<ModernCreatePostPage> {
 }
 
 class _ToolbarButton extends StatelessWidget {
+  // ... (Widget is unchanged)
   final IconData icon;
   final String label;
   final Color color;
@@ -499,10 +474,10 @@ class _ToolbarButton extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          padding: const EdgeInsets.symmetric(vertical: AppConstants.buttonRadius), // 12
           decoration: BoxDecoration(
             color: color.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
             border: Border.all(color: color.withOpacity(0.3)),
           ),
           child: Column(
@@ -526,6 +501,7 @@ class _ToolbarButton extends StatelessWidget {
 }
 
 class _PrivacyOption extends StatelessWidget {
+  // ... (Widget constructor is unchanged)
   final IconData icon;
   final String title;
   final String subtitle;
@@ -547,13 +523,13 @@ class _PrivacyOption extends StatelessWidget {
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: isSelected
-              ? const Color(0xFF667eea).withOpacity(0.2)
+              ? AppConstants.purpleGradient[0].withOpacity(0.2)
               : const Color(0xFF121212),
           shape: BoxShape.circle,
         ),
         child: Icon(
           icon,
-          color: isSelected ? const Color(0xFF667eea) : Colors.grey.shade600,
+          color: isSelected ? AppConstants.purpleGradient[0] : Colors.grey.shade600,
         ),
       ),
       title: Text(
@@ -567,7 +543,8 @@ class _PrivacyOption extends StatelessWidget {
         style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
       ),
       trailing: isSelected
-          ? const Icon(Icons.check_circle, color: Color(0xFF667eea))
+          // --- FIX: Removed const ---
+          ? Icon(Icons.check_circle, color: AppConstants.purpleGradient[0])
           : null,
       onTap: onTap,
     );
