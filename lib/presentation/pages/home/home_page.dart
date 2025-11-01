@@ -149,7 +149,7 @@ class _ModernHomePageState extends State<ModernHomePage>
                   ],
                 ).createShader(bounds),
                 child: Padding(
-                  padding: const EdgeInsets.only(right: 180.0),
+                  padding: const EdgeInsets.only(right: 100.0),
                   child: const Text(
                     'Koodal',
                     style: TextStyle(
