@@ -21,6 +21,11 @@ class StoriesLoaded extends StoryState {
   List<Object> get props => [stories];
 }
 
+// ✅ Add this success state
+class StoryAddedSuccess extends StoryState {
+  const StoryAddedSuccess();
+}
+
 class StoryError extends StoryState {
   final String message;
   const StoryError(this.message);

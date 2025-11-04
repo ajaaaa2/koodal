@@ -28,9 +28,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<LoginEvent>(_onLogin);
     on<SignUpEvent>(_onSignUp);
     on<LogoutEvent>(_onLogout);
-
-    // You can add an event here to check if user is already logged in on app start
-    // e.g., on<CheckAuthStatus>(_onCheckAuthStatus);
+    
+    // --- THIS IS THE FIX ---
+    // Listen for the CheckAuthStatus event and run our new handler
+    on<CheckAuthStatus>(_onCheckAuthStatus);
   }
 
   // --- 3. REPLACE _onLogin ---
@@ -79,7 +80,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           )[0], // Use email prefix as a default name
           'email': event.email,
           'password': event.password,
-          // 'interests': [], // This will be handled by the interests_page
         }),
       );
 
@@ -110,20 +110,24 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(AuthUnauthenticated());
   }
 
-  // --- 6. (Optional) Add a way to check auth status when the app starts ---
-  // To do this, you would add a new event to auth_event.dart:
-  // class CheckAuthStatus extends AuthEvent {}
-  // And then add this handler in your AuthBloc:
-  /*
-  Future<void> _onCheckAuthStatus(CheckAuthStatus event, Emitter<AuthState> emit) async {
-    final userId = await _authStorage.getUserId();
-    if (userId != null) {
-      emit(AuthAuthenticated(userId));
-    } else {
+  // --- 6. ADDED THE HANDLER FOR CHECKING AUTH STATUS ---
+  Future<void> _onCheckAuthStatus(
+    CheckAuthStatus event,
+    Emitter<AuthState> emit,
+  ) async {
+    // This is a quick background check, no need for AuthLoading
+    try {
+      final userId = await _authStorage.getUserId();
+      if (userId != null) {
+        // We found a user, so they are authenticated
+        emit(AuthAuthenticated(userId));
+      } else {
+        // No user found, they are unauthenticated
+        emit(AuthUnauthenticated());
+      }
+    } catch (e) {
+      // In case of any error with secure storage, default to unauthenticated
       emit(AuthUnauthenticated());
     }
   }
-  */
-  // You would dispatch this event in your main.dart or a splash screen.
-  // For now, we'll keep it simple.
 }

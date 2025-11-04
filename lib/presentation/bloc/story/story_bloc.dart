@@ -25,6 +25,7 @@ class StoryBloc extends Bloc<StoryEvent, StoryState> {
   // --- MOCK DATA (Only for Highlights) ---
   final List<UserStoryModel> _mockHighlights = [
     const UserStoryModel(
+      userId: 'mock_user_1', // <-- ADD MOCK ID
       username: 'Travel',
       avatarUrl: 'https://picsum.photos/seed/700/200/200',
       stories: [
@@ -33,6 +34,7 @@ class StoryBloc extends Bloc<StoryEvent, StoryState> {
       ],
     ),
     const UserStoryModel(
+      userId: 'mock_user_2', // <-- ADD MOCK ID
       username: 'Food',
       avatarUrl: 'https://picsum.photos/seed/701/200/200',
       stories: [
@@ -76,6 +78,7 @@ class StoryBloc extends Bloc<StoryEvent, StoryState> {
           } else {
             // Create new user entry
             userStoriesMap[userId] = UserStoryModel(
+              userId: userId, // <-- THIS IS THE FIX
               username: userJson['name'] ?? 'Unknown',
               avatarUrl: userJson['profilePic'] ??
                   'https://picsum.photos/seed/default/200/200',

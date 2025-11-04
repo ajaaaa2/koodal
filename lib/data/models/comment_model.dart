@@ -5,7 +5,8 @@ class CommentModel extends Equatable {
   final String id;
   final String postId;
   final String username;
-  final String avatarSeed; // We'll use the username as the seed
+  // --- 1. CHANGE THIS ---
+  final String? avatarUrl; // Was avatarSeed
   final String content;
   final DateTime timestamp;
 
@@ -13,25 +14,27 @@ class CommentModel extends Equatable {
     required this.id,
     required this.postId,
     required this.username,
-    required this.avatarSeed,
+    // --- 2. UPDATE CONSTRUCTOR ---
+    this.avatarUrl, // Was required this.avatarSeed
     required this.content,
     required this.timestamp,
   });
 
-  // --- ADD THIS FACTORY ---
+  // --- 3. UPDATE FACTORY ---
   factory CommentModel.fromJson(Map<String, dynamic> json) {
     final user = json['User'] ?? {};
     return CommentModel(
       id: json['id'].toString(),
       postId: json['postId'].toString(),
       content: json['commentText'], // Backend uses commentText
-      timestamp: DateTime.parse(json['createdAt']),
+      timestamp: DateTime.tryParse(json['date'] ?? '') ?? DateTime.now(),
       username: user['name'] ?? 'Unknown User',
-      avatarSeed: user['name'] ?? 'unknown', // Use name as seed
+      avatarUrl: user['profilePic'], // <-- GET THE REAL URL
     );
   }
 
   @override
+  // --- 4. UPDATE PROPS ---
   List<Object?> get props =>
-      [id, postId, username, avatarSeed, content, timestamp];
+      [id, postId, username, avatarUrl, content, timestamp];
 }

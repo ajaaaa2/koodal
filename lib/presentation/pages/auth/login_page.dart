@@ -1,3 +1,4 @@
+// lib/presentation/pages/auth/login_page.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/presentation/pages/auth/interests_page.dart';
 import 'package:flutter_application_1/presentation/pages/auth/profile_setup_page.dart';
@@ -81,20 +82,21 @@ class _ModernLoginPageState extends State<ModernLoginPage>
   Widget build(BuildContext context) {
     return BlocListener<AuthBloc, AuthState>(
       listener: (context, state) {
-        // --- THIS IS THE FIXED LISTENER LOGIC ---
+        // --- THIS IS THE FIX ---
+        // We handle errors separately...
         if (state is AuthError) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(state.error), backgroundColor: Colors.red),
           );
-        } else if (state is AuthAuthenticated) {
+        }
+        // ...and we handle success separately.
+        // This 'else if' is crucial.
+        else if (state is AuthAuthenticated) {
           if (_isLogin) {
-            // This was a LOGIN. Just pop this screen.
-            // main.dart will handle showing the MainNavigation.
+            // User logged in, go to main app
             Navigator.of(context).popUntil((route) => route.isFirst);
           } else {
-            // This was a NEW SIGN UP.
-            // main.dart has already switched to MainNavigation.
-            // We now PUSH the ProfileSetupPage ON TOP of MainNavigation.
+            // User just signed up, go to profile setup
             Navigator.push(
               context,
               MaterialPageRoute(builder: (context) => const ProfileSetupPage()),

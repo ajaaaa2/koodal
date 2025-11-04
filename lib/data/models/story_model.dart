@@ -19,12 +19,14 @@ class StoryModel extends Equatable {
 
 // 5. EXTEND EQUATABLE
 class UserStoryModel extends Equatable {
+  final String userId; // <-- 1. ADD THIS FIELD
   final String username;
   final String avatarUrl;
   final List<StoryModel> stories;
 
   // 6. MAKE CONSTRUCTOR CONST
   const UserStoryModel({
+    required this.userId, // <-- 2. ADD TO CONSTRUCTOR
     required this.username,
     required this.avatarUrl,
     required this.stories,
@@ -32,5 +34,5 @@ class UserStoryModel extends Equatable {
 
   // 7. ADD PROPS
   @override
-  List<Object?> get props => [username, avatarUrl, stories];
+  List<Object?> get props => [userId, username, avatarUrl, stories]; // <-- 3. ADD TO PROPS
 }

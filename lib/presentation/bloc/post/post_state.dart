@@ -1,3 +1,4 @@
+// lib/presentation/bloc/post/post_state.dart
 import 'package:equatable/equatable.dart';
 import 'package:flutter_application_1/data/models/post_model.dart';
 // --- ADD THIS IMPORT ---
@@ -21,6 +22,17 @@ class PostsLoaded extends PostState {
   @override
   List<Object> get props => [posts];
 }
+
+// --- ADD THIS NEW STATE ---
+// This will hold the posts for a specific user's profile page
+class UserPostsLoaded extends PostState {
+  final List<PostModel> posts;
+  const UserPostsLoaded(this.posts);
+
+  @override
+  List<Object> get props => [posts];
+}
+// --- END NEW STATE ---
 
 class PostCreated extends PostState {}
 

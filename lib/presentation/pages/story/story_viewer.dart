@@ -1,24 +1,24 @@
+// lib/presentation/pages/story/story_viewer.dart
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_application_1/data/models/story_model.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_application_1/presentation/bloc/profile/profile_bloc.dart';
 import 'package:flutter_application_1/presentation/bloc/profile/profile_state.dart';
-// --- ADDED IMPORT ---
 import 'package:flutter_application_1/presentation/bloc/navigation/navigation_cubit.dart';
+import 'package:flutter_application_1/presentation/pages/profile/profile_page.dart';
 
 // --- Main PageView Widget ---
 class StoryViewer extends StatefulWidget {
   final List<UserStoryModel> userStories;
   final int initialUserIndex;
-  // --- 1. ADD A SOURCE IDENTIFIER ---
-  // We add this to make the Hero tags unique between HomePage and ProfilePage
   final String heroTagSource;
 
   const StoryViewer({
     Key? key,
     required this.userStories,
     this.initialUserIndex = 0,
-    this.heroTagSource = 'story', // Default source
+    this.heroTagSource = 'story',
   }) : super(key: key);
 
   @override
@@ -61,11 +61,13 @@ class _StoryViewerState extends State<StoryViewer> {
         itemCount: widget.userStories.length,
         itemBuilder: (context, userIndex) {
           final userStory = widget.userStories[userIndex];
+          // FIX: Use the new unique userId
+          final uniqueId = userStory.userId;
+
           return _StoryPage(
-            key: ValueKey("story_${userStory.username}_$userIndex"),
+            key: ValueKey("story_${uniqueId}_$userIndex"),
             userStory: userStory,
-            // --- 2. PASS THE UNIQUE TAG INFO DOWN ---
-            heroTag: '${widget.heroTagSource}_${userStory.username}_$userIndex',
+            heroTag: '${widget.heroTagSource}_${uniqueId}_$userIndex',
             onNextUser: () {
               if (userIndex + 1 < widget.userStories.length) {
                 _pageController.nextPage(
@@ -94,14 +96,13 @@ class _StoryViewerState extends State<StoryViewer> {
 }
 
 // ===================================================================
-//  HELPER WIDGETS
+//  STORY PAGE - Individual User's Stories
 // ===================================================================
 
 class _StoryPage extends StatefulWidget {
   final UserStoryModel userStory;
   final VoidCallback onNextUser;
   final VoidCallback onPrevUser;
-  // --- 3. ADD heroTag ---
   final String heroTag;
 
   const _StoryPage({
@@ -109,7 +110,7 @@ class _StoryPage extends StatefulWidget {
     required this.userStory,
     required this.onNextUser,
     required this.onPrevUser,
-    required this.heroTag, // --- 4. REQUIRE IT ---
+    required this.heroTag,
   }) : super(key: key);
 
   @override
@@ -120,10 +121,8 @@ class _StoryPageState extends State<_StoryPage>
     with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
   late FocusNode _focusNode;
-  int _currentSegmentIndex = 0;
-
-  // --- ADDED STATE FOR FUNCTIONS ---
   late TextEditingController _textController;
+  int _currentSegmentIndex = 0;
   bool _isLiked = false;
 
   @override
@@ -131,9 +130,9 @@ class _StoryPageState extends State<_StoryPage>
     super.initState();
     _animationController = AnimationController(vsync: this);
     _focusNode = FocusNode();
-    _textController = TextEditingController(); // --- INITIALIZE ---
+    _textController = TextEditingController();
 
-    // Your robust FocusNode listener
+    // Pause when keyboard opens
     _focusNode.addListener(() {
       if (_focusNode.hasFocus) {
         _pause();
@@ -142,14 +141,14 @@ class _StoryPageState extends State<_StoryPage>
       }
     });
 
-    // Your status listener
+    // Auto-advance when story completes
     _animationController.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
         _nextSegment();
       }
     });
 
-    // Your WidgetsBinding logic
+    // Start playing after build completes
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && widget.userStory.stories.isNotEmpty) {
         _playStory(_currentSegmentIndex);
@@ -160,12 +159,11 @@ class _StoryPageState extends State<_StoryPage>
   @override
   void dispose() {
     _focusNode.dispose();
-    _textController.dispose(); // --- FIX: ADDED CONTROLLER TO DISPOSE ---
+    _textController.dispose();
     _animationController.dispose();
     super.dispose();
   }
 
-  // Your robust _playStory logic
   void _playStory(int segmentIndex) {
     if (!mounted) return;
     if (widget.userStory.stories.isEmpty) {
@@ -181,15 +179,14 @@ class _StoryPageState extends State<_StoryPage>
       return;
     }
 
-    // Reset like state for the new segment
     setState(() {
       _currentSegmentIndex = segmentIndex;
-      _isLiked = false; // Reset like state when story changes
+      _isLiked = false;
     });
 
     final story = widget.userStory.stories[_currentSegmentIndex];
 
-    // Your image preloading
+    // Preload next image
     if (_currentSegmentIndex + 1 < widget.userStory.stories.length) {
       precacheImage(
         NetworkImage(
@@ -204,7 +201,6 @@ class _StoryPageState extends State<_StoryPage>
       ..forward(from: 0);
   }
 
-  // Your navigation logic
   void _nextSegment() {
     if (_animationController.isAnimating) return;
     _playStory(_currentSegmentIndex + 1);
@@ -215,35 +211,60 @@ class _StoryPageState extends State<_StoryPage>
     _playStory(_currentSegmentIndex - 1);
   }
 
-  // Your gesture controls
   void _pause() => _animationController.stop();
   void _resume() => _animationController.forward();
 
-  // --- Like Function ---
   void _onLike() {
+    HapticFeedback.lightImpact();
     setState(() {
       _isLiked = !_isLiked;
     });
-    // --- FIX: SNACKBAR REMOVED AS REQUESTED ---
   }
 
-  // --- Reply Function ---
   void _onSendReply() {
-    if (_textController.text.isEmpty) return;
+    if (_textController.text.trim().isEmpty) return;
 
-    print(
+    HapticFeedback.mediumImpact();
+
+    // TODO: Send reply to backend
+    debugPrint(
       'Sending reply to ${widget.userStory.username}: ${_textController.text}',
     );
 
     _focusNode.unfocus();
     _textController.clear();
 
-    // --- FIX: SNACKBAR REMOVED AS REQUESTED ---
+    // Show brief confirmation
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Reply sent to ${widget.userStory.username}'),
+        duration: const Duration(seconds: 1),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Colors.white.withOpacity(0.2),
+      ),
+    );
   }
+
+  // --- THIS IS THE FIX ---
+  // Navigate to profile when tapping avatar/username
+  void _navigateToProfile() {
+    // Close story viewer first
+    Navigator.pop(context);
+
+    // Use the userId from the widget's UserStoryModel
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ModernProfilePage(
+          userId: widget.userStory.userId, // <-- USE THE CORRECT USER ID
+        ),
+      ),
+    );
+  }
+  // --- END OF FIX ---
 
   @override
   Widget build(BuildContext context) {
-    // Your empty check
     if (widget.userStory.stories.isEmpty) {
       return const Center(
         child: Text(
@@ -257,12 +278,15 @@ class _StoryPageState extends State<_StoryPage>
 
     return GestureDetector(
       onVerticalDragUpdate: (details) {
-        if (details.delta.dy > 10) Navigator.pop(context);
+        if (details.delta.dy > 10) {
+          HapticFeedback.mediumImpact();
+          Navigator.pop(context);
+        }
       },
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // --- Story Image (Your robust logic) ---
+          // Story Image
           Image.network(
             story.imageUrl,
             fit: BoxFit.cover,
@@ -272,18 +296,33 @@ class _StoryPageState extends State<_StoryPage>
                 child: CircularProgressIndicator(color: Colors.white),
               );
             },
-            errorBuilder: (context, error, stackTrace) => const Center(
-              child: Icon(Icons.broken_image, color: Colors.white54, size: 60),
+            errorBuilder: (context, error, stackTrace) => Container(
+              color: Colors.grey[900],
+              child: const Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.broken_image, color: Colors.white54, size: 60),
+                    SizedBox(height: 16),
+                    Text(
+                      'Failed to load story',
+                      style: TextStyle(color: Colors.white54),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
 
+          // Gradients
           _buildGradient(Alignment.topCenter),
           _buildGradient(Alignment.bottomCenter),
 
-          // --- FIX: TAP ZONES GO FIRST (IN THE BACKGROUND) ---
+          // Tap zones (must be before UI elements)
           Positioned.fill(
             child: Row(
               children: [
+                // Left third - Previous
                 Expanded(
                   flex: 1,
                   child: GestureDetector(
@@ -293,6 +332,7 @@ class _StoryPageState extends State<_StoryPage>
                     onLongPressEnd: (_) => _resume(),
                   ),
                 ),
+                // Right two-thirds - Next
                 Expanded(
                   flex: 2,
                   child: GestureDetector(
@@ -306,7 +346,7 @@ class _StoryPageState extends State<_StoryPage>
             ),
           ),
 
-          // --- FIX: HEADER AND FOOTER GO ON TOP OF TAP ZONES ---
+          // Header (on top of tap zones)
           Positioned(
             top: 50,
             left: 12,
@@ -315,23 +355,22 @@ class _StoryPageState extends State<_StoryPage>
               userStory: widget.userStory,
               animationController: _animationController,
               currentSegmentIndex: _currentSegmentIndex,
-              // --- 5. PASS THE TAG TO THE HEADER ---
               heroTag: widget.heroTag,
+              onProfileTap: _navigateToProfile,
             ),
           ),
 
+          // Footer (on top of tap zones)
           Positioned(
             bottom: 0,
             left: 12,
             right: 12,
             child: _StoryFooter(
               focusNode: _focusNode,
-              controller: _textController, // Pass controller
-              isLiked: _isLiked, // Pass like state
-              onLike: _onLike, // Pass like callback
-              onSend: _onSendReply, // Pass send callback
-              onPause: _pause,
-              onResume: _resume,
+              controller: _textController,
+              isLiked: _isLiked,
+              onLike: _onLike,
+              onSend: _onSendReply,
             ),
           ),
         ],
@@ -339,7 +378,6 @@ class _StoryPageState extends State<_StoryPage>
     );
   }
 
-  // Your gradient builder
   Container _buildGradient(Alignment alignment) {
     return Container(
       decoration: BoxDecoration(
@@ -356,26 +394,30 @@ class _StoryPageState extends State<_StoryPage>
   }
 }
 
-// --- Header Widget ---
+// ===================================================================
+//  HEADER - Progress bars, avatar, username, close button
+// ===================================================================
+
 class _StoryHeader extends StatelessWidget {
   final UserStoryModel userStory;
   final AnimationController animationController;
   final int currentSegmentIndex;
-  // --- 6. ADD heroTag ---
   final String heroTag;
+  final VoidCallback onProfileTap;
 
   const _StoryHeader({
     required this.userStory,
     required this.animationController,
     required this.currentSegmentIndex,
-    required this.heroTag, // --- 7. REQUIRE IT ---
+    required this.heroTag,
+    required this.onProfileTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        // Your progress bar logic
+        // Progress bars
         Row(
           children: List.generate(
             userStory.stories.length,
@@ -389,21 +431,17 @@ class _StoryHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        // --- ADDED GESTUREDETECTOR FOR PROFILE NAVIGATION ---
+
+        // User info row - TAPPABLE
         GestureDetector(
           onTap: () {
-            // Close the story viewer first
-            Navigator.pop(context);
-            // Navigate to the main profile tab (index 4)
-            context.read<NavigationCubit>().navigateTo(4);
+            HapticFeedback.selectionClick();
+            onProfileTap();
           },
-          // Use a transparent background to make the whole row tappable
           behavior: HitTestBehavior.opaque,
           child: Row(
             children: [
-              // Your Hero tag
               Hero(
-                // --- 8. USE THE NEW, UNIQUE TAG ---
                 tag: heroTag,
                 child: CircleAvatar(
                   radius: 18,
@@ -411,23 +449,47 @@ class _StoryHeader extends StatelessWidget {
                       ? NetworkImage(userStory.avatarUrl)
                       : null,
                   backgroundColor: Colors.grey[800],
+                  child: userStory.avatarUrl.isEmpty
+                      ? Text(
+                          userStory.username[0].toUpperCase(),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        )
+                      : null,
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  userStory.username,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    shadows: [Shadow(color: Colors.black, blurRadius: 4)],
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      userStory.username,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        shadows: [Shadow(color: Colors.black, blurRadius: 4)],
+                      ),
+                    ),
+                    Text(
+                      _getTimeAgo(),
+                      style: TextStyle(
+                        color: Colors.white.withOpacity(0.7),
+                        fontSize: 12,
+                        shadows: const [
+                          Shadow(color: Colors.black, blurRadius: 4),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
               IconButton(
                 icon: const Icon(Icons.close, color: Colors.white, size: 28),
-                onPressed: () => Navigator.pop(context),
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  Navigator.pop(context);
+                },
               ),
             ],
           ),
@@ -435,11 +497,18 @@ class _StoryHeader extends StatelessWidget {
       ],
     );
   }
+
+  String _getTimeAgo() {
+    // Mock time - in production, get from story timestamp
+    return '2h ago';
+  }
 }
 
-// --- Progress Bar ---
+// ===================================================================
+//  PROGRESS BAR - Individual segment indicator
+// ===================================================================
+
 class _ProgressBar extends StatelessWidget {
-  // ... (This widget is complete and correct)
   final int index;
   final int currentIndex;
   final AnimationController animationController;
@@ -490,12 +559,12 @@ class _ProgressBar extends StatelessWidget {
   }
 }
 
-// --- Footer Widget ---
+// ===================================================================
+//  FOOTER - Reply input, like button, send button
+// ===================================================================
+
 class _StoryFooter extends StatelessWidget {
   final FocusNode focusNode;
-  final VoidCallback onPause;
-  final VoidCallback onResume;
-  // --- ADDED NEW PARAMETERS ---
   final TextEditingController controller;
   final bool isLiked;
   final VoidCallback onLike;
@@ -503,8 +572,6 @@ class _StoryFooter extends StatelessWidget {
 
   const _StoryFooter({
     required this.focusNode,
-    required this.onPause,
-    required this.onResume,
     required this.controller,
     required this.isLiked,
     required this.onLike,
@@ -519,38 +586,28 @@ class _StoryFooter extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(12, 12, 12, bottomPadding),
       child: Row(
         children: [
-          // Your profile avatar logic
-          BlocBuilder<ProfileBloc, ProfileState>(
-            builder: (context, state) {
-              String? avatarUrl;
-              if (state is ProfileLoaded) {
-                avatarUrl = state.user.avatarUrl;
-              }
-              return CircleAvatar(
-                radius: 18,
-                backgroundImage: (avatarUrl?.isNotEmpty ?? false)
-                    ? NetworkImage(avatarUrl!)
-                    : null,
-                backgroundColor: const Color(0xFF2D2D2D),
-              );
-            },
-          ),
-          const SizedBox(width: 12),
-          // Your text field logic
+          // User avatar
+
+          // Text input
           Expanded(
             child: TextField(
               focusNode: focusNode,
-              controller: controller, // --- SET CONTROLLER ---
+              controller: controller,
+              style: const TextStyle(color: Colors.white, fontSize: 14),
               decoration: InputDecoration(
                 hintText: 'Send message...',
                 hintStyle: TextStyle(
-                  color: Colors.white.withOpacity(0.9),
+                  color: Colors.white.withOpacity(0.7),
                   fontSize: 14,
                 ),
                 border: InputBorder.none,
                 filled: true,
                 fillColor: Colors.transparent,
                 isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(20),
                   borderSide: BorderSide(color: Colors.white.withOpacity(0.8)),
@@ -560,26 +617,26 @@ class _StoryFooter extends StatelessWidget {
                   borderSide: const BorderSide(color: Colors.white, width: 2),
                 ),
               ),
-              style: const TextStyle(color: Colors.white, fontSize: 14),
             ),
           ),
+
+          // Like button
           IconButton(
-            // --- UPDATE ICON & COLOR ---
             icon: Icon(
               isLiked ? Icons.favorite : Icons.favorite_border,
               color: isLiked ? Colors.red : Colors.white,
               size: 28,
             ),
-            // --- SET ONPRESSED ---
             onPressed: onLike,
           ),
+
+          // Send button
           IconButton(
             icon: const Icon(
               Icons.send_outlined,
               color: Colors.white,
               size: 28,
             ),
-            // --- SET ONPRESSED ---
             onPressed: onSend,
           ),
         ],

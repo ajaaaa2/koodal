@@ -1,8 +1,11 @@
+// lib/main.dart
+import 'dart:io'; // <-- ADD THIS IMPORT
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/presentation/bloc/auth/auth_event.dart';
 import 'package:flutter_application_1/presentation/bloc/auth/auth_state.dart';
 import 'package:flutter_application_1/presentation/bloc/discover/discover_bloc.dart';
 import 'package:flutter_application_1/presentation/bloc/navigation/navigation_cubit.dart';
+import 'package:flutter_application_1/presentation/bloc/story/story_bloc.dart';
 import 'package:flutter_application_1/presentation/pages/home/main_navigation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -14,9 +17,13 @@ import 'presentation/bloc/profile/profile_bloc.dart';
 import 'presentation/pages/auth/welcome_page.dart';
 import 'core/theme/app_theme.dart';
 import 'presentation/bloc/notification/notification_bloc.dart';
-import 'presentation/bloc/story/story_bloc.dart';
+// import 'presentation:bloc/story/story_bloc.dart';
+import 'http_overrides.dart'; // <-- ADD THIS IMPORT (FIXES THE ERROR)
 
 void main() {
+  // --- ADD THIS LINE ---
+  HttpOverrides.global = MyHttpOverrides();
+  // --------------------
   runApp(const MyApp());
 }
 
@@ -31,7 +38,7 @@ class MyApp extends StatelessWidget {
         BlocProvider(
           create: (context) => AuthBloc()..add(CheckAuthStatus())),
         
-        BlocProvider(create: (context) => AuthBloc()),
+        // <-- REMOVED DUPLICATE
         BlocProvider(create: (context) => ProfileBloc()),
         BlocProvider(create: (context) => PostBloc()),
         BlocProvider(create: (context) => ChatBloc()),

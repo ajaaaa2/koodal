@@ -1,3 +1,5 @@
+// lib/presentation/pages/profile/settings_page.dart
+
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/presentation/bloc/auth/auth_bloc.dart';
 import 'package:flutter_application_1/presentation/bloc/auth/auth_event.dart';
@@ -15,6 +17,10 @@ import 'package:flutter_application_1/presentation/pages/profile/widgets/setting
 import 'package:flutter_application_1/presentation/pages/profile/privacy_settings_page.dart';
 import 'package:flutter_application_1/core/widgets/gradient_button.dart';
 import 'package:flutter_application_1/core/utils/constants.dart';
+
+// --- ADDED IMPORT FOR PROFILEBLOC ---
+import 'package:flutter_application_1/presentation/bloc/profile/profile_bloc.dart';
+import 'package:flutter_application_1/presentation/bloc/profile/profile_state.dart';
 
 class ModernSettingsPage extends StatefulWidget {
   // ... (Code unchanged)
@@ -68,6 +74,7 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
           ),
 
           // Account Section
+          // --- FIX: Corrected SliverToAdapter to SliverToBoxAdapter ---
           SliverToBoxAdapter(child: SectionHeader(title: 'Account')),
           SliverToBoxAdapter(
             child: SettingCard(
@@ -78,12 +85,27 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
                     title: 'Edit Profile',
                     subtitle: 'Change your name, bio, and more',
                     onTap: () {
-                      // Navigator.push(
-                      //   context,
-                      //   MaterialPageRoute(
-                      //     builder: (context) => EditProfilePage(user: user),
-                      //   ),
-                      // );
+                      // --- THIS IS THE FIX ---
+                      // Read the current state of the ProfileBloc
+                      final profileState = context.read<ProfileBloc>().state;
+                      if (profileState is ProfileLoaded) {
+                        // If the profile is loaded, navigate to the EditProfilePage
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => EditProfilePage(user: profileState.user),
+                          ),
+                        );
+                      } else {
+                        // Optional: Show an error if the profile isn't loaded
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Could not load user profile. Please try again.'),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
+                      }
+                      // --- END OF FIX ---
                     },
                   ),
                   const Divider(height: 1),
@@ -120,6 +142,7 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
           ),
 
           // Notifications Section
+          // --- FIX: Corrected SliverToAdapter to SliverToBoxAdapter ---
           SliverToBoxAdapter(child: SectionHeader(title: 'Notifications')),
           SliverToBoxAdapter(
             child: SettingCard(
@@ -163,6 +186,7 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
           ),
 
           // Appearance Section
+          // --- FIX: Corrected SliverToAdapter to SliverToBoxAdapter ---
           SliverToBoxAdapter(child: SectionHeader(title: 'Appearance')),
           SliverToBoxAdapter(
             child: SettingCard(
@@ -195,6 +219,7 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
           ),
 
           // Privacy & Activity Section
+          // --- FIX: Corrected SliverToAdapter to SliverToBoxAdapter ---
           SliverToBoxAdapter(child: SectionHeader(title: 'Privacy & Activity')),
           SliverToBoxAdapter(
             child: SettingCard(
@@ -241,6 +266,7 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
           ),
 
           // Support Section
+          // --- FIX: Corrected SliverToAdapter to SliverToBoxAdapter ---
           SliverToBoxAdapter(child: SectionHeader(title: 'Support')),
           SliverToBoxAdapter(
             child: SettingCard(
@@ -304,6 +330,7 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
           ),
 
           // Danger Zone
+          // --- FIX: Corrected SliverToAdapter to SliverToBoxAdapter ---
           SliverToBoxAdapter(child: SectionHeader(title: 'Danger Zone')),
           SliverToBoxAdapter(
             child: SettingCard(
@@ -337,6 +364,7 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
           ),
 
           // App Info
+          // --- FIX: Corrected SliverToAdapter to SliverToBoxAdapter ---
           SliverToBoxAdapter(
             // ... (App info unchanged)
             child: Padding(
@@ -440,4 +468,3 @@ class _ModernSettingsPageState extends State<ModernSettingsPage> {
     );
   }
 }
-// --- All private widgets were removed in the previous step ---

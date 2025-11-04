@@ -10,6 +10,7 @@ import 'package:flutter_application_1/presentation/bloc/chat/chat_state.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:http/http.dart' as http; // <-- ADD
 import 'package:socket_io_client/socket_io_client.dart' as io; // <-- ADD
+import 'package:uuid/uuid.dart'; // --- FIX: ADD UUID IMPORT ---
 
 class ChatBloc extends Bloc<ChatEvent, ChatState> {
   // --- ADD HTTP AND AUTH ---
@@ -20,6 +21,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
   // --- ADD SOCKET.IO ---
   io.Socket? _socket;
   StreamSubscription? _messageSubscription;
+
+  // --- FIX: ADD UUID INSTANCE ---
+  final Uuid _uuid = Uuid();
 
   ChatBloc() : super(ChatInitial()) {
     on<LoadChatsEvent>(_onLoadChats);
@@ -35,7 +39,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
 
   // --- NEW: INITIALIZE SOCKET CONNECTION ---
   Future<void> _onSocketConnect(
-      _SocketConnectEvent event, Emitter<ChatState> emit) async {
+    _SocketConnectEvent event,
+    Emitter<ChatState> emit,
+  ) async {
     _currentUserId = await _authStorage.getUserId();
     if (_currentUserId == null) return; // Not logged in
 
@@ -45,11 +51,12 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
 
     // Create new socket connection
     _socket = io.io(
-        AppConstants.baseUrl.replaceAll('/api', ''), // Connect to base URL
-        io.OptionBuilder()
-            .setTransports(['websocket']) // Use WebSocket
-            .disableAutoConnect()
-            .build());
+      AppConstants.baseUrl.replaceAll('/api', ''), // Connect to base URL
+      io.OptionBuilder()
+          .setTransports(['websocket']) // Use WebSocket
+          .disableAutoConnect()
+          .build(),
+    );
 
     // Listen for new messages
     _socket!.on('receiveMessage', (data) {
@@ -87,12 +94,14 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
 
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
-        final chats =
-            data.map((json) => ChatModel.fromJson(json)).toList();
+        final chats = data.map((json) => ChatModel.fromJson(json)).toList();
         emit(ChatsLoaded(chats));
       } else {
-        emit(ChatError(
-            jsonDecode(response.body)['message'] ?? 'Failed to load chats'));
+        emit(
+          ChatError(
+            jsonDecode(response.body)['message'] ?? 'Failed to load chats',
+          ),
+        );
       }
     } catch (e) {
       emit(ChatError(e.toString()));
@@ -123,17 +132,20 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         final messages = data
             .map((json) => MessageModel.fromJson(json, _currentUserId!))
             .toList();
-        
+
         // --- JOIN THE SOCKET ROOM ---
         _socket?.emit('joinRoom', {
           'senderId': _currentUserId,
           'receiverId': event.chatId,
         });
-        
+
         emit(MessagesLoaded(messages));
       } else {
-        emit(ChatError(
-            jsonDecode(response.body)['message'] ?? 'Failed to load messages'));
+        emit(
+          ChatError(
+            jsonDecode(response.body)['message'] ?? 'Failed to load messages',
+          ),
+        );
       }
     } catch (e) {
       emit(ChatError(e.toString()));
@@ -152,14 +164,19 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
 
     final currentState = state;
     if (currentState is MessagesLoaded) {
+      // --- FIX: Create a unique client-side ID ---
+      final String clientMsgId = _uuid.v4();
+      
       // Create optimistic message
       final optimisticMessage = MessageModel(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        id: clientMsgId, // Use client ID as temporary ID
+        clientMsgId: clientMsgId, // Store the unique ID
         senderId: 'me', // 'me' is our local ID
         content: event.content,
         timestamp: DateTime.now(),
         isSent: false, // Mark as not sent yet
       );
+      // --- END OF FIX ---
 
       // Emit optimistic state
       final updatedMessages = List<MessageModel>.from(currentState.messages)
@@ -171,6 +188,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         'senderId': int.parse(_currentUserId!),
         'receiverId': int.parse(event.chatId),
         'content': event.content,
+        'clientMsgId': clientMsgId, // --- FIX: Send the unique ID to the server ---
       });
       // The server will save it and broadcast 'receiveMessage'
       // which our _onReceiveMessage handler will catch.
@@ -184,40 +202,48 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
   ) async {
     final currentState = state;
     if (currentState is MessagesLoaded && _currentUserId != null) {
-      final newMessage =
-          MessageModel.fromJson(event.messageData, _currentUserId!);
+      // --- FIX: Get the clientMsgId from the server's response ---
+      // (This requires your backend to echo the clientMsgId it received)
+      final String? clientMsgId = event.messageData['clientMsgId'];
 
-      // Avoid duplicates from optimistic send
-      // Check if we already have this message (by content and sender)
-      final bool alreadyExists = currentState.messages.any((msg) =>
-          msg.content == newMessage.content &&
-          msg.senderId == newMessage.senderId &&
-          !msg.isSent // Check if it was the optimistic one
-          );
+      final newMessage = MessageModel.fromJson(
+        event.messageData,
+        _currentUserId!,
+      );
+      
+      // --- FIX: Find the optimistic message by its unique client ID ---
+      final int optimisticIndex = currentState.messages.indexWhere(
+        (msg) => msg.clientMsgId == clientMsgId && msg.senderId == 'me' && !msg.isSent
+      );
 
-      if (alreadyExists) {
-        // Find the optimistic message and mark it as sent
-        final updatedMessages = currentState.messages.map((msg) {
-          if (msg.content == newMessage.content && msg.senderId == 'me' && !msg.isSent) {
-            return MessageModel(
-              id: newMessage.id, // Update with real ID
-              senderId: 'me',
-              content: msg.content,
-              timestamp: newMessage.timestamp,
-              isSent: true, // Mark as sent
-            );
-          }
-          return msg;
-        }).toList();
+      if (clientMsgId != null && optimisticIndex != -1) {
+        // --- FIX: We found the optimistic message, replace it with the real one ---
+        final updatedMessages = List<MessageModel>.from(currentState.messages);
+        
+        // Update the message in-place with the real ID and timestamp from the server
+        updatedMessages[optimisticIndex] = MessageModel(
+          id: newMessage.id, // Use real server ID
+          senderId: 'me',
+          content: newMessage.content,
+          timestamp: newMessage.timestamp, // Use real server timestamp
+          isSent: true, // Mark as sent
+          clientMsgId: clientMsgId, // Keep the client ID for reference
+        );
         emit(MessagesLoaded(updatedMessages));
+        
       } else if (newMessage.senderId == 'other') {
         // It's a new message from the other person
-        final updatedMessages = List<MessageModel>.from(currentState.messages)
-          ..add(newMessage);
-        emit(MessagesLoaded(updatedMessages));
+        // Check for duplicates just in case
+        final bool alreadyExists = currentState.messages.any((msg) => msg.id == newMessage.id);
+        if (!alreadyExists) {
+          final updatedMessages = List<MessageModel>.from(currentState.messages)
+            ..add(newMessage);
+          emit(MessagesLoaded(updatedMessages));
+        }
       }
     }
   }
+
 
   // --- NEW: CLEAN UP SOCKET ON CLOSE ---
   @override

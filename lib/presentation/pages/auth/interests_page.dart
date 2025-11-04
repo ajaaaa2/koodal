@@ -1,7 +1,15 @@
+// lib/presentation/pages/auth/interests_page.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/presentation/pages/home/main_navigation.dart';
 import 'package:flutter_application_1/core/widgets/gradient_button.dart';
 import 'package:flutter_application_1/core/utils/constants.dart';
+
+// --- 1. ADD IMPORTS ---
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_application_1/presentation/bloc/profile/profile_bloc.dart';
+import 'package:flutter_application_1/presentation/bloc/profile/profile_event.dart';
+import 'package:flutter_application_1/presentation/bloc/profile/profile_state.dart';
+// --------------------
 
 class ModernInterestsPage extends StatefulWidget {
   const ModernInterestsPage({Key? key}) : super(key: key);
@@ -76,6 +84,8 @@ class _ModernInterestsPageState extends State<ModernInterestsPage>
 
   @override
   Widget build(BuildContext context) {
+    // --- 2. GET PROFILE STATE ---
+    final profileState = context.watch<ProfileBloc>().state;
     final canContinue = _selectedInterests.length >= 3;
 
     return Scaffold(
@@ -249,16 +259,39 @@ class _ModernInterestsPageState extends State<ModernInterestsPage>
                         ),
                       ),
                     GradientButton(
+                      // --- 3. UPDATE ONPRESSED LOGIC ---
                       onPressed: canContinue
                           ? () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => MainNavigation(),
-                                ),
-                              );
+                              if (profileState is ProfileLoaded) {
+                                final user = profileState.user;
+                                // Create updated user with selected interests
+                                final updatedUser = user.copyWith(
+                                  interests: _selectedInterests.toList(),
+                                );
+                                // Dispatch event to save interests
+                                context.read<ProfileBloc>().add(
+                                      UpdateProfileEvent(updatedUser),
+                                    );
+                                
+                                // Navigate to the main app
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => MainNavigation(),
+                                  ),
+                                );
+                              } else {
+                                // Show error if profile somehow isn't loaded
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Could not find user profile. Please try again.'),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                              }
                             }
                           : null,
+                      // --- END OF UPDATE ---
                       // --- USE CONSTANT ---
                       gradientColors: AppConstants.purpleGradient,
                       child: const Text('Continue'),

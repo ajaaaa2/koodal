@@ -98,6 +98,11 @@ class _ModernCreatePostPageState extends State<ModernCreatePostPage> {
                     horizontal: AppConstants.smallPadding
                   ),
                   child: GradientButton(
+                    // --- THIS IS THE FIX ---
+                    // Pass null to width, so the button sizes itself
+                    // inside the AppBar.
+                    width: null,
+                    // ---
                     onPressed: (isLoading || !canPost)
                         ? null
                         : () {

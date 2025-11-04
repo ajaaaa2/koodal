@@ -3,6 +3,7 @@ import 'package:flutter_application_1/core/utils/constants.dart';
 
 class ModernTextField extends StatelessWidget {
   final TextEditingController controller;
+  final FocusNode? focusNode;
   final String? label;
   final String hintText;
   final IconData? icon;
@@ -17,6 +18,7 @@ class ModernTextField extends StatelessWidget {
     Key? key,
     required this.controller,
     required this.hintText,
+    this.focusNode,
     this.label,
     this.icon,
     this.obscureText = false,
@@ -34,7 +36,10 @@ class ModernTextField extends StatelessWidget {
       children: [
         if (label != null)
           Padding(
-            padding: const EdgeInsets.only(left: 12, bottom: AppConstants.smallPadding),
+            padding: const EdgeInsets.only(
+              left: 12,
+              bottom: AppConstants.smallPadding,
+            ),
             child: Text(
               label!,
               style: TextStyle(
@@ -54,6 +59,7 @@ class ModernTextField extends StatelessWidget {
             controller: controller,
             obscureText: obscureText,
             keyboardType: keyboardType,
+            focusNode: focusNode,
             maxLines: maxLines,
             textAlign: textAlign,
             style: const TextStyle(color: Colors.white, fontSize: 15),
@@ -72,7 +78,10 @@ class ModernTextField extends StatelessWidget {
               // --- Add focused border color from delete_account_page ---
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppConstants.cardRadius),
-                borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                borderSide: BorderSide(
+                  color: Theme.of(context).colorScheme.primary,
+                  width: 1.5,
+                ),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppConstants.cardRadius),
@@ -80,11 +89,17 @@ class ModernTextField extends StatelessWidget {
               ),
               errorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppConstants.cardRadius),
-                borderSide: BorderSide(color: AppConstants.pinkGradient[1], width: 1),
+                borderSide: BorderSide(
+                  color: AppConstants.pinkGradient[1],
+                  width: 1,
+                ),
               ),
               focusedErrorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppConstants.cardRadius),
-                borderSide:  BorderSide(color: AppConstants.pinkGradient[1], width: 1.5),
+                borderSide: BorderSide(
+                  color: AppConstants.pinkGradient[1],
+                  width: 1.5,
+                ),
               ),
             ),
             validator: validator,

@@ -71,7 +71,7 @@ class NotificationModel {
       username: username,
       avatarSeed: avatarSeed,
       content: json['content'],
-      timestamp: DateTime.parse(json['createdAt']),
+      timestamp:DateTime.tryParse(json['date'] ?? '') ?? DateTime.now(),
       postPreviewSeed: postPreviewSeed,
     );
   }

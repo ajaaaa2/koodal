@@ -1,6 +1,7 @@
 // presentation/pages/profile/profile_page.dart
 
 import 'package:flutter/material.dart';
+import 'package:flutter_application_1/presentation/pages/post/post_detail_page.dart'; // <-- 1. ADD THIS IMPORT
 import 'package:flutter_application_1/presentation/pages/profile/edit_profile_page.dart';
 import 'package:flutter_application_1/presentation/pages/profile/settings_page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -22,11 +23,21 @@ import '../../bloc/profile/profile_bloc.dart';
 import '../../bloc/profile/profile_event.dart';
 import '../../bloc/profile/profile_state.dart';
 
+// --- 2. ADD POST BLOC IMPORTS ---
+import 'package:flutter_application_1/presentation/bloc/post/post_bloc.dart';
+import 'package:flutter_application_1/presentation/bloc/post/post_event.dart';
+import 'package:flutter_application_1/presentation/bloc/post/post_state.dart';
+import 'package:flutter_application_1/core/widgets/loading_widget.dart'; // <-- 3. ADD LOADING WIDGET
+// ---
+
+// --- ADDED EmptyState import ---
+import 'package:flutter_application_1/core/widgets/empty_state.dart';
+
+
 class ModernProfilePage extends StatefulWidget {
-  // --- 1. ADD userId. This page can now show any profile ---
+  // ... (userId and constructor are unchanged)
   final String? userId;
 
-  // --- 2. UPDATE CONSTRUCTOR ---
   const ModernProfilePage({Key? key, this.userId}) : super(key: key);
 
   @override
@@ -36,7 +47,6 @@ class ModernProfilePage extends StatefulWidget {
 class _ModernProfilePageState extends State<ModernProfilePage>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  // --- 3. ADD a variable to store the ID we need to load ---
   late String _profileUserIdToLoad;
 
   @override
@@ -49,38 +59,42 @@ class _ModernProfilePageState extends State<ModernProfilePage>
   void _loadProfileIfNeeded() {
     final authState = context.read<AuthBloc>().state;
 
-    // --- 4. DETERMINE WHICH USER ID TO LOAD ---
+    // Determine which profile to load
     if (widget.userId != null) {
-      // If a userId was passed to the widget, load that one.
       _profileUserIdToLoad = widget.userId!;
     } else if (authState is AuthAuthenticated) {
-      // Otherwise, load the authenticated user's profile.
       _profileUserIdToLoad = authState.userId;
     } else {
-      // If no ID and not logged in, we can't load anything.
-      print(
-        "Cannot load profile, no user ID specified and user is not authenticated.",
-      );
-      return;
+      // --- THIS IS THE FIX ---
+      // NOT AUTHENTICATED and NO USER ID SPECIFIED
+      // We can't load anything.
+      // Dispatch an event with an invalid ID to force the
+      // BLoC to emit a ProfileError state instead of hanging.
+      context.read<ProfileBloc>().add(const LoadProfileEvent(''));
+      return; // Stop execution
+      // --- END OF FIX ---
     }
 
     final profileState = context.read<ProfileBloc>().state;
-    // Check if the correct profile is already loaded
+
+    // --- 4. UPDATE THIS LOGIC ---
+    // Only skip loading profile if it's the right user
+    bool profileNeedsLoad = true;
     if (profileState is ProfileLoaded &&
         profileState.user.id == _profileUserIdToLoad) {
-      // If profile is loaded, load user stories (highlights)
-      context.read<StoryBloc>().add(LoadUserStoriesEvent(_profileUserIdToLoad));
-      return;
+      profileNeedsLoad = false;
     }
 
-    // Dispatch profile load
-    context.read<ProfileBloc>().add(LoadProfileEvent(_profileUserIdToLoad));
-    // Also dispatch highlights load
+    if (profileNeedsLoad) {
+      context.read<ProfileBloc>().add(LoadProfileEvent(_profileUserIdToLoad));
+    }
+    
+    // Always load (or reload) stories and posts for this specific user
     context.read<StoryBloc>().add(LoadUserStoriesEvent(_profileUserIdToLoad));
+    context.read<PostBloc>().add(LoadUserPostsEvent(_profileUserIdToLoad)); // <-- 5. DISPATCH NEW EVENT
   }
 
-  // --- 5. A HELPER WIDGET FOR ACTION BUTTONS ---
-  // We'll use this to show the correct buttons (Follow vs Edit)
+  // ... (_buildActionButtons method is unchanged)
   Widget _buildActionButtons(ProfileLoaded state, AuthAuthenticated authState) {
     final theme = Theme.of(context);
     final user = state.user;
@@ -171,16 +185,15 @@ class _ModernProfilePageState extends State<ModernProfilePage>
     }
   }
 
+
   @override
   Widget build(BuildContext context) {
-    // --- 6. GET AuthState to check who is logged in ---
+    // ... (authState check is unchanged)
     final authState = context.watch<AuthBloc>().state;
 
     return Scaffold(
       body: BlocConsumer<ProfileBloc, ProfileState>(
-        // --- 7. LISTEN for profile load/error ---
-        // This ensures if we navigate from one profile to another,
-        // it reloads the correct data
+        // ... (listenWhen/listener logic is unchanged)
         listenWhen: (prev, curr) {
           return curr is ProfileLoaded || curr is ProfileError;
         },
@@ -199,29 +212,28 @@ class _ModernProfilePageState extends State<ModernProfilePage>
             );
           }
         },
-        // --- 8. BUILD based on profile state ---
         builder: (context, state) {
-          if (state is ProfileLoading && !(state is ProfileLoaded)) {
-            return const Center(child: CircularProgressIndicator());
+          // --- 6. UPDATE LOADING LOGIC ---
+          // Show loading if profile is loading *and* we don't have a user yet.
+          if (state is ProfileLoading && state is! ProfileLoaded) {
+            return const LoadingWidget(message: 'Loading profile...');
           }
+          // --- END UPDATE ---
 
           if (state is ProfileLoaded) {
             final user = state.user;
-
-            // --- 9. Check if it's the current user ---
             final bool isCurrentUser =
                 (authState is AuthAuthenticated) &&
                 (user.id == authState.userId);
 
             return CustomScrollView(
               slivers: [
-                // Cover Photo with Avatar
+                // ... (SliverAppBar with Cover Photo/Avatar is unchanged)
                 SliverAppBar(
                   expandedHeight: 280,
                   pinned: true,
                   backgroundColor: Colors.transparent,
                   elevation: 0,
-                  // --- 10. Show settings ONLY if it's the current user ---
                   actions: isCurrentUser
                       ? [
                           IconButton(
@@ -333,7 +345,7 @@ class _ModernProfilePageState extends State<ModernProfilePage>
                   ),
                 ),
 
-                // Profile Info
+                // ... (SliverToBoxAdapter with Profile Info is unchanged)
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.all(20),
@@ -463,92 +475,17 @@ class _ModernProfilePageState extends State<ModernProfilePage>
                         ),
                         const SizedBox(height: 20),
 
-                        // --- 11. USE THE HELPER WIDGET ---
-                        // It will show the correct buttons
                         if (authState is AuthAuthenticated)
                           _buildActionButtons(state, authState),
                       ],
                     ),
                   ),
                 ),
+                
+                // ... (SliverToBoxAdapter for Highlights is removed/unchanged)
 
-                // --- Story Highlights (UPDATED) ---
-                SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 20),
-                        child: Text(
-                          'Highlights',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        height: 90,
-                        // --- WRAP WITH BLOCBUILDER ---
-                        child: BlocBuilder<StoryBloc, StoryState>(
-                          builder: (context, storyState) {
-                            if (storyState is StoriesLoaded) {
-                              return ListView.builder(
-                                scrollDirection: Axis.horizontal,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                ),
-                                itemCount: storyState.stories.length,
-                                itemBuilder: (context, index) {
-                                  final highlight = storyState.stories[index];
-
-                                  // --- 12. (HERO FIX) CREATE UNIQUE TAG ---
-                                  final heroTag =
-                                      'profile_${highlight.username}_$index';
-
-                                  return GestureDetector(
-                                    onTap: () {
-                                      Navigator.push(
-                                        context,
-                                        PageRouteBuilder(
-                                          opaque: false,
-                                          pageBuilder: (context, _, __) =>
-                                              StoryViewer(
-                                                userStories: storyState.stories,
-                                                initialUserIndex: index,
-                                                // --- 13. (HERO FIX) PASS SOURCE TAG ---
-                                                heroTagSource: 'profile',
-                                              ),
-                                        ),
-                                      );
-                                    },
-                                    // --- 14. (HERO FIX) WRAP WITH HERO ---
-                                    child: Hero(
-                                      tag: heroTag,
-                                      child: _HighlightItem(
-                                        imageUrl: highlight.avatarUrl,
-                                        title: highlight.username,
-                                      ),
-                                    ),
-                                  );
-                                },
-                              );
-                            }
-                            // Show shimmer or loading
-                            return const Center(
-                              child: CircularProgressIndicator(),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Tabs
+                // ... (SliverPersistentHeader for Tabs is unchanged)
                 SliverPersistentHeader(
-                  // ... (Tabs code is unchanged)
                   pinned: true,
                   delegate: _StickyTabBarDelegate(
                     TabBar(
@@ -569,14 +506,21 @@ class _ModernProfilePageState extends State<ModernProfilePage>
 
                 // Tab Content
                 SliverFillRemaining(
-                  // ... (TabBarView code is unchanged)
                   child: TabBarView(
                     controller: _tabController,
                     children: [
+                      // --- 7. REPLACE _buildPostsGrid ---
                       _buildPostsGrid(),
                       _buildVideosGrid(),
                       _buildTaggedGrid(),
-                      _buildSavedGrid(),
+                      // Show saved grid only for current user
+                      isCurrentUser 
+                        ? _buildSavedGrid()
+                        : _buildPrivateTab(
+                            icon: Icons.bookmark_border, 
+                            title: 'Saved Posts are Private', 
+                            message: 'Only ${user.name} can see their saved posts.'
+                          ),
                     ],
                   ),
                 ),
@@ -586,146 +530,163 @@ class _ModernProfilePageState extends State<ModernProfilePage>
 
           if (state is ProfileError) {
             return Center(
-              child: Text('Error loading profile: ${state.message}'),
+              child: EmptyState(
+                  icon: Icons.error_outline,
+                  title: 'Could Not Load Profile',
+                  message: state.message,
+                  actionLabel: 'Try Again',
+                  onAction: () {
+                    _loadProfileIfNeeded();
+                  },
+              )
             );
           }
 
-          return const Center(child: Text('Something went wrong.'));
+          // Fallback for Auth errors or other issues
+          return const LoadingWidget(message: 'Loading profile...');
         },
       ),
     );
   }
 
-  // ... (rest of file is identical: _build*Grid methods, _formatCount, dispose, _StatColumn, _HighlightItem, _StickyTabBarDelegate)
-
+  // ---
+  // --- 8. FIX: Replaced mock GridView with a BlocBuilder
+  // ---
   Widget _buildPostsGrid() {
-    return GridView.builder(
-      padding: const EdgeInsets.all(2),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        crossAxisSpacing: 2,
-        mainAxisSpacing: 2,
-      ),
-      itemCount: 24,
-      itemBuilder: (context, index) {
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.network(
-              'https://picsum.photos/seed/${index + 200}/300/300',
-              fit: BoxFit.cover,
-            ),
-            if (index % 7 == 0)
-              Positioned(
-                top: 8,
-                right: 8,
-                child: Icon(
-                  Icons.video_library,
-                  color: Colors.white,
-                  shadows: [
-                    Shadow(color: Colors.black.withOpacity(0.5), blurRadius: 4),
-                  ],
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
+    return BlocBuilder<PostBloc, PostState>(
+      // Listen only to relevant states
+      buildWhen: (prev, curr) => curr is PostLoading || curr is UserPostsLoaded || curr is PostError,
+      builder: (context, state) {
+        if (state is PostLoading) {
+          return const Center(child: CircularProgressIndicator());
+        }
 
-  Widget _buildVideosGrid() {
-    return GridView.builder(
-      padding: const EdgeInsets.all(2),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 2,
-        mainAxisSpacing: 2,
-        childAspectRatio: 0.6,
-      ),
-      itemCount: 12,
-      itemBuilder: (context, index) {
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.network(
-              'https://picsum.photos/seed/${index + 400}/300/500',
-              fit: BoxFit.cover,
+        if (state is UserPostsLoaded) {
+          if (state.posts.isEmpty) {
+            return const EmptyState(
+              icon: Icons.grid_on,
+              title: 'No Posts Yet',
+              message: 'When this user shares a post, it will appear here.',
+            );
+          }
+
+          // Build the grid
+          return GridView.builder(
+            padding: const EdgeInsets.all(4),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 4,
+              mainAxisSpacing: 4,
             ),
-            const Center(
-              child: Icon(
-                Icons.play_circle_outline,
-                size: 50,
-                color: Colors.white,
-              ),
-            ),
-            Positioned(
-              bottom: 8,
-              left: 8,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.6),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: const Text(
-                  '2:34',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
+            itemCount: state.posts.length,
+            itemBuilder: (context, index) {
+              final post = state.posts[index];
+              return GestureDetector(
+                onTap: () {
+                  // Navigate to the post detail page
+                  // Note: This requires the main PostBloc to have the
+                  // *full* post list, which it might not.
+                  // A better solution would be to pass the PostModel
+                  // or just the postId and have the detail page fetch it.
+                  // For now, let's navigate.
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => PostDetailPage(postId: post.id),
+                    ),
+                  );
+                },
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade900,
+                    image: post.imageUrl != null
+                        ? DecorationImage(
+                            image: NetworkImage(post.imageUrl!),
+                            fit: BoxFit.cover,
+                          )
+                        : null,
                   ),
+                  child: post.imageUrl == null
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(8.0),
+                            child: Text(
+                              post.content,
+                              style: const TextStyle(fontSize: 10),
+                              maxLines: 5,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                      : null,
                 ),
-              ),
-            ),
-          ],
-        );
+              );
+            },
+          );
+        }
+
+        if (state is PostError) {
+           return EmptyState(
+              icon: Icons.error_outline,
+              title: 'Could Not Load Posts',
+              message: state.message,
+              actionLabel: 'Try Again',
+              onAction: () {
+                context.read<PostBloc>().add(LoadUserPostsEvent(_profileUserIdToLoad));
+              },
+            );
+        }
+
+        return const Center(child: Text('An unknown error occurred.'));
       },
     );
   }
 
+  // ---
+  // --- MOCK DATA FIX: Replaced mock GridView with an EmptyState.
+  // ---
+  Widget _buildVideosGrid() {
+    // TODO: This should be replaced with a BlocBuilder for a "UserPostsBloc"
+    // that fetches *videos* for this user.
+    return const EmptyState(
+      icon: Icons.video_library_outlined,
+      title: 'No Videos Yet',
+      message: 'When this user shares a video, it will appear here.',
+    );
+  }
+
+  // ---
+  // --- MOCK DATA FIX: Replaced mock GridView with an EmptyState.
+  // ---
   Widget _buildTaggedGrid() {
-    return GridView.builder(
-      padding: const EdgeInsets.all(2),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        crossAxisSpacing: 2,
-        mainAxisSpacing: 2,
-      ),
-      itemCount: 15,
-      itemBuilder: (context, index) {
-        return Image.network(
-          'https://picsum.photos/seed/${index + 600}/300/300',
-          fit: BoxFit.cover,
-        );
-      },
+    // TODO: This should be replaced with a BlocBuilder for a "UserPostsBloc"
+    // that fetches *tagged posts* for this user.
+    return const EmptyState(
+      icon: Icons.person_pin_outlined,
+      title: 'Not Tagged',
+      message: 'This user hasn\'t been tagged in any posts yet.',
     );
   }
 
   Widget _buildSavedGrid() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.grey.shade800, width: 2),
-            ),
-            child: const Icon(Icons.bookmark_border, size: 50),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Save posts for later',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Bookmark posts you want to revisit',
-            style: TextStyle(color: Colors.grey.shade600),
-          ),
-        ],
-      ),
+    // TODO: This should be a BlocBuilder for a "SavedPostsBloc"
+    return const EmptyState(
+      icon: Icons.bookmark_border,
+      title: 'No Saved Posts',
+      message: 'Bookmark posts you want to revisit later.',
+    );
+  }
+
+  // --- 9. ADD HELPER for private tabs ---
+  Widget _buildPrivateTab({
+    required IconData icon,
+    required String title,
+    required String message
+  }) {
+    return EmptyState(
+      icon: icon,
+      title: title,
+      message: message,
     );
   }
 

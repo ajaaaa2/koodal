@@ -132,14 +132,15 @@ class _ModernActivitiesPageState extends State<ModernActivitiesPage> {
                   final category = categories[index];
                   final isSelected = category == selectedCategory;
                   return Padding(
-                    padding:
-                        const EdgeInsets.only(right: AppConstants.smallPadding),
+                    padding: const EdgeInsets.only(
+                      right: AppConstants.smallPadding,
+                    ),
                     child: GestureDetector(
                       onTap: () {
                         setState(() => selectedCategory = category);
-                        context
-                            .read<EventBloc>()
-                            .add(LoadEventsEvent(category: category));
+                        context.read<EventBloc>().add(
+                          LoadEventsEvent(category: category),
+                        );
                       },
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -207,7 +208,8 @@ class _ModernActivitiesPageState extends State<ModernActivitiesPage> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.symmetric(
-                  horizontal: AppConstants.defaultPadding),
+                horizontal: AppConstants.defaultPadding,
+              ),
               child: _FeaturedEventCard(),
             ),
           ),
@@ -227,7 +229,8 @@ class _ModernActivitiesPageState extends State<ModernActivitiesPage> {
                     child: EmptyState(
                       icon: Icons.event_busy_outlined,
                       title: 'No Events Found',
-                      message: 'There are no events in this category right now.',
+                      message:
+                          'There are no events in this category right now.',
                     ),
                   );
                 }
@@ -235,55 +238,55 @@ class _ModernActivitiesPageState extends State<ModernActivitiesPage> {
                 return SliverPadding(
                   padding: const EdgeInsets.all(AppConstants.defaultPadding),
                   sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        final event = state.events[index];
-                        return GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => EventDetailPage(
-                                  eventId: event.id,
-                                  eventTitle: event.title,
-                                ),
+                    delegate: SliverChildBuilderDelegate((context, index) {
+                      final event = state.events[index];
+                      return GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => EventDetailPage(
+                                eventId: event.id,
+                                eventTitle: event.title,
+                              ),
+                            ),
+                          );
+                        },
+                        child: _ModernEventCard(
+                          event: event,
+                          onJoin: () {
+                            context.read<EventBloc>().add(
+                              JoinEventEvent(event.id.toString()),
+                            );
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Joining "${event.title}"...'),
+                                backgroundColor: AppConstants.tealGradient[0],
                               ),
                             );
                           },
-                          child: _ModernEventCard(
-                            event: event,
-                            onJoin: () {
-                              context
-                                  .read<EventBloc>()
-                                  .add(JoinEventEvent(event.id.toString()));
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text('Joining "${event.title}"...'),
-                                  backgroundColor: AppConstants.tealGradient[0],
-                                ),
-                              );
-                            },
-                          ),
-                        );
-                      },
-                      childCount: state.events.length,
-                    ),
+                        ),
+                      );
+                    }, childCount: state.events.length),
                   ),
                 );
               }
 
               if (state is EventError) {
                 return SliverFillRemaining(
-                  child: EmptyState(
-                    icon: Icons.error_outline,
-                    title: 'Something Went Wrong',
-                    message: state.message,
-                    actionLabel: 'Try Again',
-                    onAction: () {
-                      context
-                          .read<EventBloc>()
-                          .add(LoadEventsEvent(category: selectedCategory));
-                    },
+                  hasScrollBody: true,
+                  child: SingleChildScrollView(
+                    child: EmptyState(
+                      icon: Icons.error_outline,
+                      title: 'Something Went Wrong',
+                      message: state.message,
+                      actionLabel: 'Try Again',
+                      onAction: () {
+                        context.read<EventBloc>().add(
+                          LoadEventsEvent(category: selectedCategory),
+                        );
+                      },
+                    ),
                   ),
                 );
               }
@@ -410,11 +413,8 @@ class _ModernEventCard extends StatefulWidget {
   final dynamic event;
   final VoidCallback onJoin;
 
-  const _ModernEventCard({
-    required this.event,
-    required this.onJoin,
-    Key? key,
-  }) : super(key: key);
+  const _ModernEventCard({required this.event, required this.onJoin, Key? key})
+    : super(key: key);
 
   @override
   State<_ModernEventCard> createState() => _ModernEventCardState();
@@ -445,8 +445,9 @@ class _ModernEventCardState extends State<_ModernEventCard> {
           Stack(
             children: [
               ClipRRect(
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(20)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(20),
+                ),
                 child: Image.network(
                   'https://picsum.photos/seed/${widget.event.id}/800/400',
                   width: double.infinity,
@@ -456,7 +457,8 @@ class _ModernEventCardState extends State<_ModernEventCard> {
                     height: 180,
                     color: Colors.grey.shade800,
                     child: const Center(
-                        child: Icon(Icons.image_not_supported_outlined)),
+                      child: Icon(Icons.image_not_supported_outlined),
+                    ),
                   ),
                 ),
               ),
@@ -465,12 +467,15 @@ class _ModernEventCardState extends State<_ModernEventCard> {
                 top: 12,
                 left: 12,
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withOpacity(0.7),
-                    borderRadius:
-                        BorderRadius.circular(AppConstants.buttonRadius),
+                    borderRadius: BorderRadius.circular(
+                      AppConstants.buttonRadius,
+                    ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -535,13 +540,16 @@ class _ModernEventCardState extends State<_ModernEventCard> {
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
                           colors: AppConstants.purpleGradient,
                         ),
-                        borderRadius:
-                            BorderRadius.circular(AppConstants.smallPadding),
+                        borderRadius: BorderRadius.circular(
+                          AppConstants.smallPadding,
+                        ),
                       ),
                       child: Text(
                         _formatDate(widget.event.dateTime),
@@ -553,8 +561,11 @@ class _ModernEventCardState extends State<_ModernEventCard> {
                       ),
                     ),
                     const Spacer(),
-                    Icon(Icons.share_outlined,
-                        size: 20, color: Colors.grey.shade600),
+                    Icon(
+                      Icons.share_outlined,
+                      size: 20,
+                      color: Colors.grey.shade600,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -579,8 +590,9 @@ class _ModernEventCardState extends State<_ModernEventCard> {
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
                         color: const Color(0xFF121212),
-                        borderRadius:
-                            BorderRadius.circular(AppConstants.smallPadding),
+                        borderRadius: BorderRadius.circular(
+                          AppConstants.smallPadding,
+                        ),
                       ),
                       child: Icon(
                         Icons.location_on_outlined,
@@ -611,8 +623,9 @@ class _ModernEventCardState extends State<_ModernEventCard> {
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
                         color: const Color(0xFF121212),
-                        borderRadius:
-                            BorderRadius.circular(AppConstants.smallPadding),
+                        borderRadius: BorderRadius.circular(
+                          AppConstants.smallPadding,
+                        ),
                       ),
                       child: Icon(
                         Icons.person_outline,
@@ -689,8 +702,9 @@ class _ModernEventCardState extends State<_ModernEventCard> {
                         borderRadius: BorderRadius.circular(18),
                         boxShadow: [
                           BoxShadow(
-                            color: AppConstants.purpleGradient[0]
-                                .withOpacity(0.3),
+                            color: AppConstants.purpleGradient[0].withOpacity(
+                              0.3,
+                            ),
                             blurRadius: 8,
                             spreadRadius: 1,
                           ),
@@ -701,8 +715,7 @@ class _ModernEventCardState extends State<_ModernEventCard> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.transparent,
                           shadowColor: Colors.transparent,
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 20),
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(18),
                           ),

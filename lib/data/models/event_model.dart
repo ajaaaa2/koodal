@@ -33,7 +33,7 @@ class EventModel {
       id: json['id'].toString(),
       title: json['title'],
       description: json['description'] ?? 'No description provided.',
-      dateTime: DateTime.parse(json['date']), // Backend uses 'date'
+      dateTime: DateTime.tryParse(json['date'] ?? '') ?? DateTime.now(), // Backend uses 'date'
       location: json['location'] ?? 'Not specified',
       imageUrl: json['mediaUrl'], // Backend uses 'mediaUrl'
       organizer: user['name'] ?? 'Unknown Organizer',

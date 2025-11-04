@@ -1,23 +1,19 @@
 // lib/presentation/pages/chat/new_chat_page.dart
 
+import 'dart:async'; // Added
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/presentation/pages/chat/chat_detail_page.dart';
 import 'package:flutter_application_1/core/widgets/empty_state.dart';
 
-// --- Mock Data Model ---
-class _MockUser {
-  final String id;
-  final String name;
-  final String username;
-  final String avatarSeed;
+// --- ADDED IMPORTS ---
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_application_1/presentation/bloc/discover/discover_bloc.dart';
+import 'package:flutter_application_1/presentation/bloc/discover/discover_event.dart';
+import 'package:flutter_application_1/presentation/bloc/discover/discover_state.dart';
+import 'package:flutter_application_1/data/models/user_model.dart';
+// ---------------------
 
-  _MockUser({
-    required this.id,
-    required this.name,
-    required this.username,
-    required this.avatarSeed,
-  });
-}
+// --- Mock Data Model (_MockUser) was DELETED ---
 
 // --- Page ---
 class NewChatPage extends StatefulWidget {
@@ -29,68 +25,39 @@ class NewChatPage extends StatefulWidget {
 
 class _NewChatPageState extends State<NewChatPage> {
   final TextEditingController _searchController = TextEditingController();
+  Timer? _debounceTimer; // Added for debouncing
 
-  // --- Mock Data List ---
-  final List<_MockUser> _allUsers = [
-    _MockUser(
-        id: '1',
-        name: 'Alex Johnson',
-        username: '@alex_j',
-        avatarSeed: 'alex'),
-    _MockUser(
-        id: '2',
-        name: 'Sarah Lee',
-        username: '@sarah_lee',
-        avatarSeed: 'sarah'),
-    _MockUser(
-        id: '3',
-        name: 'Dr. Aris Thorne',
-        username: '@aris_thorne',
-        avatarSeed: 'aris'),
-    _MockUser(
-        id: '4',
-        name: 'Oskar Kantee',
-        username: '@oskar_k',
-        avatarSeed: 'oskar'),
-    _MockUser(
-        id: '5',
-        name: 'Elara Vance',
-        username: '@elara_v',
-        avatarSeed: 'elara'),
-    _MockUser(
-        id: '6',
-        name: 'Jordan Chen',
-        username: '@j_chen',
-        avatarSeed: 'jordan'),
-  ];
-
-  late List<_MockUser> _filteredUsers;
+  // --- Mock Data List (_allUsers) was DELETED ---
 
   @override
   void initState() {
     super.initState();
-    _filteredUsers = _allUsers;
-    _searchController.addListener(_filterUsers);
+    _searchController.addListener(_onSearchChanged);
+    // Clear any previous search results
+    context.read<DiscoverBloc>().add(const SearchUsersEvent('')); 
   }
 
   @override
   void dispose() {
+    _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
+    _debounceTimer?.cancel(); // Added
     super.dispose();
   }
 
-  void _filterUsers() {
-    final query = _searchController.text.toLowerCase();
-    setState(() {
-      _filteredUsers = _allUsers.where((user) {
-        final nameLower = user.name.toLowerCase();
-        final usernameLower = user.username.toLowerCase();
-        return nameLower.contains(query) || usernameLower.contains(query);
-      }).toList();
+  // --- RENAMED and UPDATED to use DiscoverBloc ---
+  void _onSearchChanged() {
+    // Cancel previous timer
+    _debounceTimer?.cancel();
+    
+    // Debounce search by 300ms
+    _debounceTimer = Timer(const Duration(milliseconds: 300), () {
+      context.read<DiscoverBloc>().add(SearchUsersEvent(_searchController.text));
     });
   }
 
-  void _startChatWithUser(_MockUser user) {
+  // --- UPDATED to use UserModel ---
+  void _startChatWithUser(UserModel user) {
     // 1. First, pop this "New Chat" page
     Navigator.pop(context);
 
@@ -99,8 +66,8 @@ class _NewChatPageState extends State<NewChatPage> {
       context,
       MaterialPageRoute(
         builder: (context) => ChatDetailPage(
-          // In a real app, you'd get or create a chatId
-          chatId: 'mock_chat_id_${user.id}',
+          // Use the real user ID
+          chatId: user.id,
           chatName: user.name,
         ),
       ),
@@ -125,7 +92,7 @@ class _NewChatPageState extends State<NewChatPage> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // --- Search Bar ---
+          // --- Search Bar (Unchanged) ---
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Container(
@@ -158,7 +125,7 @@ class _NewChatPageState extends State<NewChatPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
             child: Text(
-              _searchController.text.isEmpty ? 'Suggested' : 'Search Results',
+              'Search Results', // Changed
               style: TextStyle(
                 color: Colors.grey.shade400,
                 fontWeight: FontWeight.w600,
@@ -167,25 +134,52 @@ class _NewChatPageState extends State<NewChatPage> {
             ),
           ),
 
-          // --- User List ---
+          // --- User List (Now uses BlocBuilder) ---
           Expanded(
-            child: _filteredUsers.isEmpty
-                ? const EmptyState(
-                    icon: Icons.person_search,
-                    title: 'No Users Found',
-                    message: 'Try a different name or username.',
-                  )
-                : ListView.builder(
+            child: BlocBuilder<DiscoverBloc, DiscoverState>(
+              builder: (context, state) {
+                if (state is DiscoverLoading) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                if (state is DiscoverError) {
+                  return EmptyState(
+                    icon: Icons.error_outline,
+                    title: 'Search Failed',
+                    message: state.message,
+                  );
+                }
+
+                if (state is DiscoverLoaded) {
+                  if (state.users.isEmpty) {
+                    return const EmptyState(
+                      icon: Icons.person_search,
+                      title: 'No Users Found',
+                      message: 'Try a different name or username.',
+                    );
+                  }
+                  
+                  return ListView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
-                    itemCount: _filteredUsers.length,
+                    itemCount: state.users.length,
                     itemBuilder: (context, index) {
-                      final user = _filteredUsers[index];
+                      final user = state.users[index];
                       return _UserSearchTile(
                         user: user,
                         onTap: () => _startChatWithUser(user),
                       );
                     },
-                  ),
+                  );
+                }
+
+                // Initial state
+                return const EmptyState(
+                  icon: Icons.search,
+                  title: 'Search for People',
+                  message: 'Find your friends by name or username.',
+                );
+              },
+            ),
           ),
         ],
       ),
@@ -193,9 +187,9 @@ class _NewChatPageState extends State<NewChatPage> {
   }
 }
 
-// --- Renders a single user tile ---
+// --- Renders a single user tile (UPDATED to use UserModel) ---
 class _UserSearchTile extends StatelessWidget {
-  final _MockUser user;
+  final UserModel user;
   final VoidCallback onTap;
 
   const _UserSearchTile({required this.user, required this.onTap});
@@ -206,9 +200,16 @@ class _UserSearchTile extends StatelessWidget {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       leading: CircleAvatar(
         radius: 24,
-        backgroundImage: NetworkImage(
-          'https://picsum.photos/seed/${user.avatarSeed}/100/100',
-        ),
+        backgroundImage: user.avatarUrl != null && user.avatarUrl!.isNotEmpty
+            ? NetworkImage(user.avatarUrl!)
+            : null,
+        backgroundColor: Colors.grey.shade800,
+        child: user.avatarUrl == null || user.avatarUrl!.isEmpty
+            ? Text(
+                user.name.isNotEmpty ? user.name[0].toUpperCase() : '?',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              )
+            : null,
       ),
       title: Text(
         user.name,

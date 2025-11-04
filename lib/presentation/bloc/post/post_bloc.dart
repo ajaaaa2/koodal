@@ -14,12 +14,13 @@ class PostBloc extends Bloc<PostEvent, PostState> {
   // --- 1. ADD HTTP CLIENT AND AUTH STORAGE ---
   final http.Client _httpClient = http.Client();
   final AuthStorage _authStorage = AuthStorage();
-  
+
   List<PostModel> _posts = [];
   List<CommentModel> _comments = []; // Internal cache for comments
 
   PostBloc() : super(PostInitial()) {
     on<LoadPostsEvent>(_onLoadPosts);
+    on<LoadUserPostsEvent>(_onLoadUserPosts); // <-- ADD THIS
     on<CreatePostEvent>(_onCreatePost);
     on<LikePostEvent>(_onLikePost);
     on<LoadCommentsEvent>(_onLoadComments);
@@ -28,7 +29,9 @@ class PostBloc extends Bloc<PostEvent, PostState> {
 
   // --- 2. REPLACE _onLoadPosts ---
   Future<void> _onLoadPosts(
-      LoadPostsEvent event, Emitter<PostState> emit) async {
+    LoadPostsEvent event,
+    Emitter<PostState> emit,
+  ) async {
     emit(PostLoading());
     try {
       final token = await _authStorage.getToken();
@@ -37,6 +40,7 @@ class PostBloc extends Bloc<PostEvent, PostState> {
         return;
       }
 
+      // This endpoint gets the main feed for the logged-in user
       final response = await _httpClient.get(
         Uri.parse('${AppConstants.baseUrl}/posts'),
         headers: {
@@ -47,20 +51,69 @@ class PostBloc extends Bloc<PostEvent, PostState> {
 
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
-        final posts = data.map((postJson) => PostModel.fromJson(postJson)).toList();
+        final posts = data
+            .map((postJson) => PostModel.fromJson(postJson))
+            .toList();
         _posts = posts;
         emit(PostsLoaded(_posts));
       } else {
-        emit(PostError(jsonDecode(response.body)['message'] ?? 'Failed to load posts'));
+        emit(
+          PostError(
+            jsonDecode(response.body)['message'] ?? 'Failed to load posts',
+          ),
+        );
       }
     } catch (e) {
       emit(PostError(e.toString()));
     }
   }
 
+  // --- ADD THIS NEW HANDLER ---
+  Future<void> _onLoadUserPosts(
+    LoadUserPostsEvent event,
+    Emitter<PostState> emit,
+  ) async {
+    emit(PostLoading()); // Use the general loading state
+    try {
+      final token = await _authStorage.getToken();
+      if (token == null) {
+        emit(const PostError('Not authenticated'));
+        return;
+      }
+
+      // This endpoint gets posts for a *specific* user
+      final response = await _httpClient.get(
+        Uri.parse('${AppConstants.baseUrl}/posts/user/${event.userId}'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+      );
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        final posts = data
+            .map((postJson) => PostModel.fromJson(postJson))
+            .toList();
+        emit(UserPostsLoaded(posts)); // Emit the new state
+      } else {
+        emit(
+          PostError(
+            jsonDecode(response.body)['message'] ?? 'Failed to load user posts',
+          ),
+        );
+      }
+    } catch (e) {
+      emit(PostError(e.toString()));
+    }
+  }
+  // --- END OF NEW HANDLER ---
+
   // --- 3. REPLACE _onCreatePost ---
   Future<void> _onCreatePost(
-      CreatePostEvent event, Emitter<PostState> emit) async {
+    CreatePostEvent event,
+    Emitter<PostState> emit,
+  ) async {
     emit(PostLoading());
     try {
       final token = await _authStorage.getToken();
@@ -73,7 +126,7 @@ class PostBloc extends Bloc<PostEvent, PostState> {
         'POST',
         Uri.parse('${AppConstants.baseUrl}/posts'),
       );
-      
+
       request.headers.addAll({'Authorization': 'Bearer $token'});
       request.fields['content'] = event.content;
 
@@ -86,39 +139,49 @@ class PostBloc extends Bloc<PostEvent, PostState> {
           ),
         );
       }
-      
+
       final response = await request.send();
 
       if (response.statusCode == 201) {
         emit(PostCreated());
-        add(LoadPostsEvent()); // Refresh the feed
+        add(LoadPostsEvent()); // Refresh the main feed
       } else {
         final responseBody = await response.stream.bytesToString();
-        emit(PostError(jsonDecode(responseBody)['message'] ?? 'Failed to create post'));
+        emit(
+          PostError(
+            jsonDecode(responseBody)['message'] ?? 'Failed to create post',
+          ),
+        );
       }
     } catch (e) {
       emit(PostError(e.toString()));
     }
   }
 
-  // --- 4. REPLACE _onLikePost ---
+  // --- 4. _onLikePost (with toggle fix) ---
   Future<void> _onLikePost(LikePostEvent event, Emitter<PostState> emit) async {
+    bool isLiking = false; // Flag to track if we're liking or unliking
+    bool originalIsLiked = false;
+    int originalLikesCount = 0;
+
     // Optimistic UI update
     final List<PostModel> updatedPosts = _posts.map((post) {
       if (post.id == event.postId) {
-        // Backend doesn't track *who* liked, just increments.
-        // We'll toggle `isLiked` locally and update the count.
+        // Store original values for potential revert
+        originalIsLiked = post.isLiked;
+        originalLikesCount = post.likesCount;
+
+        // Toggle the like status and update the count
         final bool newIsLiked = !post.isLiked;
-        final int newLikesCount = newIsLiked ? post.likesCount + 1 : post.likesCount - 1;
-        
-        // The backend *only* increments, it doesn't decrement.
-        // For simplicity, we'll match the backend and only increment.
-        // A real app would need a more complex backend.
-        
-        return post.copyWith(
-          isLiked: true, // We'll just set it to true
-          likesCount: post.likesCount + 1, // And increment
-        );
+        final int newLikesCount = newIsLiked
+            ? post.likesCount + 1
+            : (post.likesCount > 0
+                  ? post.likesCount - 1
+                  : 0); // Don't go below 0
+
+        isLiking = newIsLiked; // Set our flag
+
+        return post.copyWith(isLiked: newIsLiked, likesCount: newLikesCount);
       }
       return post;
     }).toList();
@@ -126,70 +189,89 @@ class PostBloc extends Bloc<PostEvent, PostState> {
     _posts = updatedPosts;
     emit(PostsLoaded(_posts));
 
+    // --- THIS LOGIC IS NOW FIXED ---
     // Call API in the background
     try {
       final token = await _authStorage.getToken();
-      await _httpClient.post(
-        Uri.parse('${AppConstants.baseUrl}/posts/${event.postId}/like'),
-        headers: {'Authorization': 'Bearer $token'},
+      if (token == null) throw Exception('Not authenticated');
+
+      final uri = Uri.parse(
+        '${AppConstants.baseUrl}/posts/${event.postId}/like',
       );
-      // We don't need to re-emit, the optimistic update is fine.
+
+      if (isLiking) {
+        // --- This is a LIKE action ---
+        await _httpClient.post(
+          uri,
+          headers: {'Authorization': 'Bearer $token'},
+        );
+      } else {
+        // --- This is an UNLIKE action ---
+        // (Assuming backend supports DELETE on the same endpoint for unlike)
+        await _httpClient.delete(
+          uri,
+          headers: {'Authorization': 'Bearer $token'},
+        );
+      }
     } catch (e) {
-      // If API fails, we could revert the state, but for now we'll just log.
       print('LikePostEvent failed: $e');
+      // Reverting state:
+      final List<PostModel> revertedPosts = _posts.map((post) {
+        if (post.id == event.postId) {
+          // Revert to original stored values
+          return post.copyWith(
+            isLiked: originalIsLiked,
+            likesCount: originalLikesCount,
+          );
+        }
+        return post;
+      }).toList();
+      _posts = revertedPosts;
+      emit(PostsLoaded(_posts));
     }
   }
 
-  // --- 5. REPLACE _onLoadComments ---
+  // --- 5. THIS IS THE FIX ---
   Future<void> _onLoadComments(
     LoadCommentsEvent event,
     Emitter<PostState> emit,
   ) async {
-    // This BLoC state is designed to show posts *and* comments.
-    // Emit the current posts list first.
+    // Emit the current posts list first, so the PostCard can build.
     emit(PostsLoaded(_posts));
-    emit(CommentsLoading());
+    emit(CommentsLoading()); // Show a spinner in the comment section
     try {
-      // The backend's GET /api/posts already includes comments.
-      // We'll find the post in our cached list.
-      final post = _posts.firstWhere((p) => p.id == event.postId, orElse: () {
-        // This should not happen if navigated from the feed
-        throw Exception('Post not found in cache');
-      });
-
-      // Now, we need to get the *actual* comment data.
-      // The `post` object only has the *count*.
-      // We will re-fetch all posts (inefficient, but matches backend API)
-      // and then extract the comments for *this* post.
-      
       final token = await _authStorage.getToken();
-      final response = await _httpClient.get(
-        Uri.parse('${AppConstants.baseUrl}/posts'),
-        headers: {'Authorization': 'Bearer $token'},
-      );
-      
-      if (response.statusCode != 200) {
-         emit(const CommentError('Failed to load comments'));
-         return;
-      }
-      
-      final List<dynamic> data = jsonDecode(response.body);
-      final postJson = data.firstWhere((p) => p['id'].toString() == event.postId, orElse: () => null);
-
-      if (postJson == null || postJson['Comments'] == null) {
-        emit(const CommentsLoaded([])); // No comments
+      if (token == null) {
+        emit(const CommentError('Not authenticated'));
         return;
       }
-      
-      final List<dynamic> commentsData = postJson['Comments'];
-      final comments = commentsData.map((json) => CommentModel.fromJson(json)).toList();
-      _comments = comments; // Cache them
-      
-      emit(CommentsLoaded(comments));
+
+      // Assumes your backend has: GET /api/posts/:postId/comments
+      final response = await _httpClient.get(
+        Uri.parse('${AppConstants.baseUrl}/posts/${event.postId}/comments'),
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200) {
+        final List<dynamic> commentsData = jsonDecode(response.body);
+        final comments = commentsData
+            .map((json) => CommentModel.fromJson(json))
+            .toList();
+        _comments = comments; // Cache them
+
+        emit(CommentsLoaded(comments));
+      } else {
+        emit(
+          CommentError(
+            jsonDecode(response.body)['message'] ?? 'Failed to load comments',
+          ),
+        );
+      }
     } catch (e) {
       emit(CommentError(e.toString()));
     }
   }
+  // --- END OF FIX ---
 
   // --- 6. REPLACE _onCommentPost ---
   Future<void> _onCommentPost(
@@ -199,14 +281,14 @@ class PostBloc extends Bloc<PostEvent, PostState> {
     final currentState = state;
     String? currentUserId = await _authStorage.getUserId();
     String currentUserName = "You"; // Fallback
-    
+
     // Get user's name from an already loaded post (a bit of a hack)
     if (_posts.isNotEmpty) {
-       final authState = await _authStorage.getUserId();
-       if(authState != null){
-          // This is not reliable, but it's the best we can do
-          // without a full 'ProfileBloc' lookup.
-       }
+      final authState = await _authStorage.getUserId();
+      if (authState != null) {
+        // This is not reliable, but it's the best we can do
+        // without a full 'ProfileBloc' lookup.
+      }
     }
 
     // Optimistically update CommentsLoaded state
@@ -214,12 +296,12 @@ class PostBloc extends Bloc<PostEvent, PostState> {
       final newComment = CommentModel(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
         postId: event.postId,
-        username: currentUserName, 
-        avatarSeed: currentUserName,
+        username: currentUserName,
+        avatarUrl: currentUserName,
         content: event.comment,
         timestamp: DateTime.now(),
       );
-      
+
       final updatedComments = List<CommentModel>.from(currentState.comments)
         ..add(newComment);
       _comments = updatedComments;
@@ -229,9 +311,7 @@ class PostBloc extends Bloc<PostEvent, PostState> {
     // Optimistically update post count in the main feed
     final List<PostModel> updatedPosts = _posts.map((post) {
       if (post.id == event.postId) {
-        return post.copyWith(
-          commentsCount: post.commentsCount + 1,
-        );
+        return post.copyWith(commentsCount: post.commentsCount + 1);
       }
       return post;
     }).toList();

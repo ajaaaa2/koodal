@@ -1,22 +1,21 @@
+// lib/presentation/pages/chat/chats_page.dart
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_application_1/presentation/pages/chat/chat_detail_page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:flutter_application_1/core/widgets/empty_state.dart';
 import 'package:flutter_application_1/core/utils/formatters.dart';
 import 'package:flutter_application_1/presentation/pages/chat/new_chat_page.dart';
-
-// --- 1. ADD NEW IMPORTS ---
 import 'package:flutter_application_1/core/widgets/gradient_fab.dart';
 import 'package:flutter_application_1/core/utils/constants.dart';
-// --- END IMPORTS ---
+import 'package:flutter_application_1/presentation/bloc/navigation/navigation_cubit.dart';
 
 import '../../bloc/chat/chat_bloc.dart';
 import '../../bloc/chat/chat_event.dart';
 import '../../bloc/chat/chat_state.dart';
 
 class ModernChatsPage extends StatefulWidget {
-  // ... (StatefulWidget is unchanged)
   const ModernChatsPage({Key? key}) : super(key: key);
 
   @override
@@ -25,7 +24,6 @@ class ModernChatsPage extends StatefulWidget {
 
 class _ModernChatsPageState extends State<ModernChatsPage>
     with SingleTickerProviderStateMixin {
-  // ... (initState is unchanged)
   late TabController _tabController;
   final TextEditingController _searchController = TextEditingController();
 
@@ -36,207 +34,245 @@ class _ModernChatsPageState extends State<ModernChatsPage>
     context.read<ChatBloc>().add(LoadChatsEvent());
   }
 
+  Future<void> _refreshChats() async {
+    context.read<ChatBloc>().add(LoadChatsEvent());
+    await Future.delayed(const Duration(milliseconds: 500));
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          // Modern App Bar
-          SliverAppBar(
-            // ... (AppBar is unchanged)
-            floating: true,
-            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-            elevation: 0,
-            title: const Text(
-              'Messages',
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.5,
-              ),
-            ),
-            actions: [
-              IconButton(
-                icon: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF667eea), Color(0xFF764ba2)],
-                    ),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.edit, size: 20),
-                ),
-                onPressed: () {},
-              ),
-            ],
-          ),
-
-          // Search Bar
-          SliverToBoxAdapter(
-            child: Padding(
-              // ... (Search Bar is unchanged)
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Container(
-                height: 50,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1E1E1E),
-                  borderRadius: BorderRadius.circular(25),
-                ),
-                child: TextField(
-                  controller: _searchController,
-                  decoration: InputDecoration(
-                    hintText: 'Search messages...',
-                    hintStyle: TextStyle(
-                      color: Colors.grey.shade600,
-                      fontSize: 14,
-                    ),
-                    prefixIcon: Icon(Icons.search, color: Colors.grey.shade600),
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 14,
+    return BlocBuilder<ChatBloc, ChatState>(
+      builder: (context, state) {
+        final bool showErrorState = state is ChatError;
+        return Scaffold(
+          body: RefreshIndicator(
+            onRefresh: _refreshChats,
+            child: CustomScrollView(
+              slivers: [
+                // Modern App Bar
+                SliverAppBar(
+                  floating: true,
+                  backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                  elevation: 0,
+                  title: const Text(
+                    'Messages',
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
                     ),
                   ),
-                ),
-              ),
-            ),
-          ),
-
-          // Online Users / Stories
-          SliverToBoxAdapter(
-            child: Column(
-              // ... (Online Users section is unchanged)
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Online Now',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                  actions: [
+                    IconButton(
+                      icon: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: AppConstants.purpleGradient,
+                          ),
+                          shape: BoxShape.circle,
                         ),
+                        child: const Icon(Icons.edit, size: 20),
                       ),
-                      TextButton(
-                        onPressed: () {},
-                        child: const Text('See All'),
+                      onPressed: () {
+                        HapticFeedback.lightImpact();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            fullscreenDialog: true,
+                            builder: (context) => const NewChatPage(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+
+                // Search Bar
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Container(
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF1E1E1E),
+                        borderRadius: BorderRadius.circular(25),
                       ),
-                    ],
+                      child: TextField(
+                        controller: _searchController,
+                        decoration: InputDecoration(
+                          hintText: 'Search messages...',
+                          hintStyle: TextStyle(
+                            color: Colors.grey.shade600,
+                            fontSize: 14,
+                          ),
+                          prefixIcon: Icon(
+                            Icons.search,
+                            color: Colors.grey.shade600,
+                          ),
+                          suffixIcon: _searchController.text.isNotEmpty
+                              ? IconButton(
+                                  icon: Icon(
+                                    Icons.close,
+                                    color: Colors.grey.shade600,
+                                  ),
+                                  onPressed: () {
+                                    HapticFeedback.selectionClick();
+                                    setState(() {
+                                      _searchController.clear();
+                                    });
+                                  },
+                                )
+                              : null,
+                          border: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 14,
+                          ),
+                        ),
+                        onChanged: (value) => setState(() {}),
+                      ),
+                    ),
                   ),
                 ),
-                SizedBox(
-                  height: 90,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    itemCount: 10,
-                    itemBuilder: (context, index) {
-                      return _OnlineUserItem(index: index);
-                    },
+
+                // ---
+                // --- MOCK DATA FIX: The "Online Users / Stories" SliverToBoxAdapter ---
+                // --- has been DELETED. ---
+                // ---
+
+                // Tabs
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _StickyTabBarDelegate(
+                    TabBar(
+                      controller: _tabController,
+                      indicatorColor: const Color(0xFF6C5CE7),
+                      indicatorWeight: 3,
+                      labelColor: Colors.white,
+                      unselectedLabelColor: Colors.grey.shade600,
+                      labelStyle: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      tabs: const [
+                        Tab(text: 'All'),
+                        Tab(text: 'Unread'),
+                        Tab(text: 'Groups'),
+                      ],
+                    ),
                   ),
+                ),
+
+                // Chat List
+                BlocBuilder<ChatBloc, ChatState>(
+                  builder: (context, state) {
+                    if (state is ChatLoading || state is ChatInitial) {
+                      return const SliverFillRemaining(
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    }
+
+                    if (state is ChatError) {
+                      return SliverFillRemaining(
+                        child: EmptyState(
+                          icon: Icons.error_outline,
+                          title: 'Could Not Load Chats',
+                          message: state.message,
+                          actionLabel: 'Try Again',
+                          onAction: () {
+                            HapticFeedback.mediumImpact();
+                            context.read<ChatBloc>().add(LoadChatsEvent());
+                          },
+                        ),
+                      );
+                    }
+
+                    if (state is ChatsLoaded) {
+                      final chats = state.chats;
+
+                      // Filter chats based on search
+                      final filteredChats = _searchController.text.isEmpty
+                          ? chats
+                          : chats.where((chat) {
+                              final query = _searchController.text
+                                  .toLowerCase();
+                              return chat.name.toLowerCase().contains(query) ||
+                                  (chat.lastMessage?.toLowerCase().contains(
+                                        query,
+                                      ) ??
+                                      false);
+                            }).toList();
+
+                      if (filteredChats.isEmpty) {
+                        return SliverFillRemaining(
+                          child: EmptyState(
+                            icon: _searchController.text.isEmpty
+                                ? Icons.chat_bubble_outline
+                                : Icons.search_off,
+                            title: _searchController.text.isEmpty
+                                ? 'No Chats Yet'
+                                : 'No Results Found',
+                            message: _searchController.text.isEmpty
+                                ? 'Start a new conversation to see it here.'
+                                : 'Try searching with different keywords.',
+                            actionLabel: _searchController.text.isEmpty
+                                ? 'Find People'
+                                : 'Clear Search',
+                            onAction: () {
+                              HapticFeedback.mediumImpact();
+                              if (_searchController.text.isEmpty) {
+                                // Navigate to Discover page
+                                context.read<NavigationCubit>().navigateTo(1);
+                              } else {
+                                _searchController.clear();
+                                setState(() {});
+                              }
+                            },
+                          ),
+                        );
+                      }
+
+                      return SliverList(
+                        delegate: SliverChildBuilderDelegate((context, index) {
+                          final chat = filteredChats[index];
+                          return _ModernChatTile(chat: chat);
+                        }, childCount: filteredChats.length),
+                      );
+                    }
+
+                    return const SliverFillRemaining(
+                      child: Center(child: Text('An unknown error occurred.')),
+                    );
+                  },
                 ),
               ],
             ),
           ),
 
-          // Tabs
-          SliverPersistentHeader(
-            // ... (Tabs section is unchanged)
-            pinned: true,
-            delegate: _StickyTabBarDelegate(
-              TabBar(
-                controller: _tabController,
-                indicatorColor: const Color(0xFF6C5CE7),
-                indicatorWeight: 3,
-                labelColor: Colors.white,
-                unselectedLabelColor: Colors.grey.shade600,
-                labelStyle: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+          floatingActionButton:
+              showErrorState // Check the state
+              ? null
+              : GradientFab(
+                  onPressed: () {
+                    HapticFeedback.mediumImpact();
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        fullscreenDialog: true,
+                        builder: (context) => const NewChatPage(),
+                      ),
+                    );
+                  },
+                  icon: Icons.chat_bubble,
+                  label: 'New Chat',
+                  gradientColors: AppConstants.purpleGradient,
                 ),
-                tabs: const [
-                  Tab(text: 'All'),
-                  Tab(text: 'Unread'),
-                  Tab(text: 'Groups'),
-                ],
-              ),
-            ),
-          ),
-
-          // --- UPDATED BLOCBUILDER ---
-          BlocBuilder<ChatBloc, ChatState>(
-            builder: (context, state) {
-              // ... (BlocBuilder is unchanged)
-              if (state is ChatLoading || state is ChatInitial) {
-                return const SliverFillRemaining(
-                  child: Center(child: CircularProgressIndicator()),
-                );
-              }
-
-              if (state is ChatError) {
-                return SliverFillRemaining(
-                  child: EmptyState(
-                    icon: Icons.error_outline,
-                    title: 'Could Not Load Chats',
-                    message: state.message,
-                    actionLabel: 'Try Again',
-                    onAction: () =>
-                        context.read<ChatBloc>().add(LoadChatsEvent()),
-                  ),
-                );
-              }
-
-              if (state is ChatsLoaded) {
-                if (state.chats.isEmpty) {
-                  return const SliverFillRemaining(
-                    child: EmptyState(
-                      icon: Icons.chat_bubble_outline,
-                      title: 'No Chats Yet',
-                      message: 'Start a new conversation to see it here.',
-                    ),
-                  );
-                }
-
-                return SliverList(
-                  delegate: SliverChildBuilderDelegate((context, index) {
-                    final chat = state.chats[index];
-                    return _ModernChatTile(chat: chat);
-                  }, childCount: state.chats.length),
-                );
-              }
-
-              // Fallback
-              return const SliverFillRemaining(
-                child: Center(child: Text('An unknown error occurred.')),
-              );
-            },
-          ),
-        ],
-      ),
-
-      // --- 2. USE THE NEW GradientFab WIDGET ---
-      floatingActionButton: GradientFab(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              fullscreenDialog: true,
-              builder: (context) => const NewChatPage(),
-            ),
-          );
-        },
-        icon: Icons.chat_bubble,
-        label: 'New Chat',
-        gradientColors: AppConstants.purpleGradient, // Use from constants
-      ),
-      // --- END OF REPLACEMENT ---
+        );
+      },
     );
   }
 
@@ -248,82 +284,15 @@ class _ModernChatsPageState extends State<ModernChatsPage>
   }
 }
 
-class _OnlineUserItem extends StatelessWidget {
-  // ... (Widget is unchanged)
-  final int index;
-  const _OnlineUserItem({required this.index});
+// ===================================================================
+//  HELPER WIDGETS
+// ===================================================================
 
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: Column(
-        children: [
-          Stack(
-            children: [
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF4ECDC4), Color(0xFF44A08D)],
-                  ),
-                ),
-                padding: const EdgeInsets.all(3),
-                child: Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Theme.of(context).scaffoldBackgroundColor,
-                      width: 2,
-                    ),
-                    image: DecorationImage(
-                      image: NetworkImage(
-                        'https://picsum.photos/seed/${index + 50}/200/200',
-                      ),
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                bottom: 2,
-                right: 2,
-                child: Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF4ECDC4),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Theme.of(context).scaffoldBackgroundColor,
-                      width: 2,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          SizedBox(
-            width: 60,
-            child: Text(
-              'User $index',
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+// ---
+// --- MOCK DATA FIX: The _OnlineUserItem widget was DELETED.
+// ---
 
 class _ModernChatTile extends StatelessWidget {
-  // ... (Widget is unchanged)
   final dynamic chat;
   const _ModernChatTile({required this.chat});
 
@@ -347,9 +316,7 @@ class _ModernChatTile extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: chat.isOnline
-                    ? const LinearGradient(
-                        colors: [Color(0xFF4ECDC4), Color(0xFF44A08D)],
-                      )
+                    ? const LinearGradient(colors: AppConstants.tealGradient)
                     : null,
                 color: chat.isOnline ? null : const Color(0xFF2D2D2D),
               ),
@@ -411,7 +378,6 @@ class _ModernChatTile extends StatelessWidget {
             ),
             if (chat.timestamp != null)
               Text(
-                // --- USE NEW FORMATTER ---
                 Formatters.formatChatTimestamp(chat.timestamp!),
                 style: TextStyle(
                   color: chat.unreadCount > 0
@@ -462,7 +428,7 @@ class _ModernChatTile extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF667eea), Color(0xFF764ba2)],
+                    colors: AppConstants.purpleGradient,
                   ),
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -477,6 +443,7 @@ class _ModernChatTile extends StatelessWidget {
               )
             : null,
         onTap: () {
+          HapticFeedback.selectionClick();
           Navigator.push(
             context,
             MaterialPageRoute(
@@ -488,12 +455,9 @@ class _ModernChatTile extends StatelessWidget {
       ),
     );
   }
-
-  // --- _formatTimestamp function was DELETED from here ---
 }
 
 class _StickyTabBarDelegate extends SliverPersistentHeaderDelegate {
-  // ... (Widget is unchanged)
   final TabBar tabBar;
 
   _StickyTabBarDelegate(this.tabBar);

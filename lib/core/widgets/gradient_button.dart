@@ -7,6 +7,8 @@ class GradientButton extends StatelessWidget {
   final bool isLoading;
   final double height;
   final double borderRadius;
+  // --- 1. width property (already nullable, which is correct) ---
+  final double? width;
 
   const GradientButton({
     Key? key,
@@ -16,6 +18,8 @@ class GradientButton extends StatelessWidget {
     this.isLoading = false,
     this.height = 56.0,
     this.borderRadius = 28.0,
+    // --- 2. FIX: SET default width to null ---
+    this.width, // Was 'this.width = double.infinity'
   }) : super(key: key);
 
   @override
@@ -29,7 +33,8 @@ class GradientButton extends StatelessWidget {
     final bool isEnabled = onPressed != null && !isLoading;
 
     return SizedBox(
-      width: double.infinity,
+      // --- 3. USE THE width PROPERTY ---
+      width: width,
       height: height,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),

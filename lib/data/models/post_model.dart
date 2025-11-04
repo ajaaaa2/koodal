@@ -40,7 +40,7 @@ class PostModel extends Equatable {
       userId: json['userId'].toString(),
       content: json['content'],
       imageUrl: json['mediaUrl'], // Backend uses mediaUrl
-      timestamp: DateTime.parse(json['createdAt']),
+      timestamp: DateTime.tryParse(json['date'] ?? '') ?? DateTime.now(),
       likesCount: json['likes'] ?? 0,
       commentsCount: comments.length, // Get count from the included array
       username: user['name'] ?? 'Unknown User',

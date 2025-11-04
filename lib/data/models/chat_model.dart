@@ -31,7 +31,7 @@ class ChatModel {
       avatarUrl: user['profilePic'], // Backend uses profilePic
       lastMessage: lastMessage['content'],
       timestamp: lastMessage['createdAt'] != null
-          ? DateTime.parse(lastMessage['createdAt'])
+          ? DateTime.tryParse(json['date'] ?? '') ?? DateTime.now()
           : null,
       isOnline: false, // Socket.io will manage this
       unreadCount: 0,  // Logic for this would be custom
